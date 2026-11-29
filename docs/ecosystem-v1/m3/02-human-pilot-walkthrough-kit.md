@@ -25,7 +25,7 @@
 
 ## §3 分步脚本（每步含「预期」与「留痕」）
 
-> 前置：活体 ready 200；三个测试账号已建（viewer/fde_engineer/admin 各一，代号化用户名）；**数据全部用演练造蜂**（`data_origin="drill"` 的包走 E2E 脚本造）。
+> 前置：活体 ready 200；三个测试账号已建（viewer/fde_engineer/admin 各一，代号化用户名——admin 位＝蔡工本人不代建）；**数据全部用演练造蜂**（`data_origin="drill"` 声明义务在造蜂方，备件脚本见 §5）。**临期组素材＝走查前一日跑一轮造蜂**：assign 响应窗创建时固定 24h（创建 API 不开放覆写），API 面无法当场造「临期」——前一日造的 offer 次日自然落「临期待响应」组，当天再跑一轮作「待响应」组；「已超时」组 24h 后自然呈现。
 
 1. **伙伴申请**：伙伴账号登录网页端（`desktop/web-dist` + 反代）→ 侧栏「伙伴运营」→ 填代号＋区域 → 提交。预期：列表出现「城市观察」阶段行。留痕：申请行 `partner_code`。
 2. **阶梯与售卖闸查看**：同页「区域合作阶梯目录」卡。预期：三档目录＋「区域售卖未开放」（闸 closed）。留痕：截图。
@@ -40,5 +40,18 @@
 - 结论回填观察表 → 交蔡工签字（AI 只整理不代签）。
 - 缺陷项按「界面 bug / 口径缺陷 / 服务端缺陷」分类登记 `docs/ecosystem-v1/m3/PROGRESS.md` 待决表（下一轮修复）。
 - 本手册不进数据真相层引用（零客户资料；全部演练代号）。
+
+## §5 备件速用（`scripts/verify/verify_pilot_walkthrough_prep.py`）
+
+> **执行须蔡工授权**；账号定名、密码分发、场次归蔡工（只备件不代办）。全程合成代号、零发信零扣费零签约零售卖闸；造蜂只造数据不代走查（接单、伙伴申请、admin 裁定全部留给真人）。
+
+| 时机 | 命令（`python scripts/verify/verify_pilot_walkthrough_prep.py …`） | 说明 |
+|---|---|---|
+| 首次备账号 | `seed-accounts --partner-username <定名> --deliverer-username <定名>` | 两账号（伙伴位 viewer／交付位 fde_engineer）；临时密码 stdin 传入（两账号共用），首登须改密；admin 位＝蔡工本人 |
+| 走查前一天 | `preflight --expect-usernames <伙伴位>,<交付位>` ＋ `seed-drill --deliverer-username <定名> --deliverer-password <P>` | 只读预检（ready/live／注册闸 404／售卖闸 closed／模板种子／账号在位）＋造一轮蜂（次日自然落「临期」组） |
+| 走查当天 | `preflight …` ＋ `seed-drill …`（再一轮） | 当轮 offer 落「待响应」组；即可开走 §3 七步 |
+
+- 用户名示例 `b1.partner`/`b1.deliverer` 仅为占位，**定名归蔡工**；造蜂每轮独立项目（企业代号 `B1走查·演练·代号N`），`data_origin="drill"` 显式声明。
+- 只读预检零凭证可用（账号在位核对须 admin 凭证）；平台侧凭证 `--admin-token`（15 分钟）或 `--username/--password`（密码可 stdin）。
 
 **红线重申**：走查全程零真实发信、零扣费、零签约、零售卖闸开启；客户真实资料永不进系统（红线族条款全程适用）。
