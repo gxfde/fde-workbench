@@ -53,6 +53,7 @@ from fde_api.commercial.enterprise_service import (
     record_paid_option_choice,
     revoke_org_member_invitation,
 )
+from fde_api.commercial.mentor_service import mentor_queue
 from fde_api.commercial.role_assignment_service import (
     assign_commercial_role,
     list_role_assignments,
@@ -324,6 +325,23 @@ def list_role_assignments_route(user_id: str):
         data = list_role_assignments(
             session, actor=g.current_user, user_id=user_id
         )
+        return jsonify({"data": data, "error": None})
+
+
+# ---- Ecosystem M3 候选 5：导师训练队列（只读工作台面；身份判定单一权威）----
+
+
+@commercial_blueprint.get("/mentor/queue")
+@require_auth
+def mentor_queue_route():
+    """导师训练队列（只读；非导师 403 ``mentor_required``）。
+
+    身份判定与投影语义全在 ``mentor_service``（单一权威）：学员段＝现行
+    mentoring 培训权益行（平台陪跑队列）；教学案例段＝本人 audit 席位
+    授权的交付包十二字段白名单投影。零 DDL 零写入；不进 api_catalog。
+    """
+    with db.session() as session:
+        data = mentor_queue(session, user=g.current_user)
         return jsonify({"data": data, "error": None})
 
 

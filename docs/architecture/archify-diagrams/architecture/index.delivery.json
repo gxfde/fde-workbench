@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "5ea56f21-2104-4ea6-b22c-75cc2f893894",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\test\\fde-wt-ecosystem-m3c5\\docs\\architecture\\archify-diagrams\\architecture\\candidate.json",
+  "output": "D:\\test\\fde-wt-ecosystem-m3c5\\docs\\architecture\\archify-diagrams\\architecture\\index.html",
+  "specification": {
+    "sha256": "6ffb3dc3e7fabd3e4e219ffd1fd24aab447c9eda22d28cbf9381e7b54cbfc6cb",
+    "bytes": 12338
+  },
+  "artifact": {
+    "sha256": "245cf5d81a71601bf55aada43a66e6d33e3d535eb73cfeb9f5a71b35106be272",
+    "bytes": 845372
+  }
+}

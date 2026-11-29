@@ -73,6 +73,9 @@ export function AppShell({
             {isDeliverySide ? (
               <NavLink route={route} target={{ kind: "simulation" }} label="模拟训练场" icon={<BoxesIcon />} />
             ) : null}
+            {isDeliverySide ? (
+              <NavLink route={route} target={{ kind: "mentor-queue" }} label="导师队列" icon={<FunnelIcon />} />
+            ) : null}
             {isPlatform ? (
               <NavLink route={route} target={{ kind: "metrics" }} label="指标报表" icon={<BoxesIcon />} />
             ) : null}
