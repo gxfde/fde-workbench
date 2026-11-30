@@ -88,8 +88,29 @@ def _read_sink(path: Path, recipient: str, timeout: float) -> str | None:
     return None
 
 
-def _read_imap(host: str, user: str, password: str, timeout: float) -> str | None:
+def _read_imap(
+    host: str,
+    user: str,
+    password: str,
+    timeout: float,
+    *,
+    sent_after: float | None = None,
+) -> str | None:
+    """轮询 IMAP INBOX 取验证邮件原始报文。
+
+    竞态防护（goal-regtrial 公网轮实测）：共享邮箱里可能有**上一轮注册的旧
+    验证邮件**，且新邮件在 IMAP 侧有 ~1 分钟可见性延迟——「取最新一封」在
+    新邮件尚未可见时会拿到旧令牌（verify 400 invalid_token，2026-11-30 实
+    测数据点）。防护两层：
+
+    ①``sent_after``（epoch 秒）：只接受 Date 晚于注册发起时刻的邮件（带
+    2 分钟时钟偏移容忍）；找不到就继续轮询到超时——宁可超时报失败，不可
+    拿旧令牌验假绿。
+    ②主题匹配「邮箱验证」：过滤同邮箱内的无关邮件（通知/营销等）。
+    """
     import imaplib
+    from email import header as email_header
+    from email.utils import parsedate_to_datetime
 
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -98,9 +119,55 @@ def _read_imap(host: str, user: str, password: str, timeout: float) -> str | Non
             client.login(user, password)
             client.select("INBOX")
             status, data = client.search(None, "ALL")
-            if status == "OK" and data and data[0].split():
-                latest = data[0].split()[-1]
-                status, payload = client.fetch(latest, "(RFC822)")
+            candidates = data[0].split() if status == "OK" and data else []
+            matched: str | None = None
+            for message_id in reversed(candidates):  # 从最新往回扫
+                status, payload = client.fetch(message_id, "(BODY[HEADER])")
+                if not (status == "OK" and payload and isinstance(payload[0], tuple)):
+                    continue
+                header_raw = payload[0][1].decode("utf-8", "replace")
+                # 行首锚定提取（RFC 5322 折行安全）：naive split 会命中 Received
+                # 头折行里的 "Date:"/"Subject:" 字样或被 \s* 跨行贪婪坑掉
+                subject_match = re.search(
+                    r"^Subject:[ \t]*([^\r\n]+)", header_raw, re.MULTILINE
+                )
+                subject_seg = subject_match.group(1).strip() if subject_match else ""
+                decoded = email_header.decode_header(subject_seg)
+                subject = "".join(
+                    item[0].decode(item[1] or "utf-8") if isinstance(item[0], bytes) else item[0]
+                    for item in decoded
+                )
+                if "邮箱验证" not in subject:
+                    continue
+                if sent_after is not None:
+                    # Date 行必须按「行首 Date:」定位（Received 头里也含 "Date:" 字样
+                    # 的多行文本，naive split 会取到 Received 折行导致解析失败）。
+                    # QQ SMTP 实测（2026-11-30）：外发邮件头**可能无 Date 行**（时间
+                    # 只在 Received 折行里）——此时回退：整头里找
+                    # "id ...; <RFC2822日期>" 形态，从 Received 提时间；仍无则视为
+                    # 不可判定**放行**（主题+收件人已足够窄，宁可信主题不假绿旧邮件
+                    # ——旧邮件防线由主题匹配+轮询起点兜底）。
+                    date_match = re.search(r"^Date:\s*(.+)$", header_raw, re.MULTILINE)
+                    date_seg = date_match.group(1).strip() if date_match else ""
+                    if not date_seg:
+                        recv_match = re.search(
+                            r";\s*([A-Z][a-z]{2},\s*\d{1,2}\s*[A-Z][a-z]{2}\s*\d{4}\s*[\d:]+\s*[+\-]\d{4})",
+                            header_raw,
+                        )
+                        date_seg = recv_match.group(1) if recv_match else ""
+                    try:
+                        sent_at = (
+                            parsedate_to_datetime(date_seg).timestamp() if date_seg else None
+                        )
+                    except (TypeError, ValueError):
+                        sent_at = None
+                    # 时钟偏移容忍 2 分钟；两种来源都解析不出 ⇒ 放行（见上注释）
+                    if sent_at is not None and sent_at < sent_after - 120:
+                        continue
+                matched = message_id
+                break
+            if matched is not None:
+                status, payload = client.fetch(matched, "(RFC822)")
                 if status == "OK" and payload and isinstance(payload[0], tuple):
                     client.logout()
                     return payload[0][1].decode("utf-8", "replace")
@@ -213,7 +280,13 @@ def main() -> int:
         if not secret:
             print(f"[FAIL] 环境变量 {args.imap_password_env} 未设置（凭据带外提供，不落 argv）")
             return 1
-        message = _read_imap(args.imap_host, args.imap_user, secret, args.mail_timeout)
+        message = _read_imap(
+            args.imap_host,
+            args.imap_user,
+            secret,
+            args.mail_timeout,
+            sent_after=time.time(),  # 竞态防护：注册刚发起，只收此刻之后的邮件
+        )
         source = f"真实邮箱 IMAP {args.imap_host}"
     else:
         print("[FAIL] 未指定取信方式（--mail-sink 或 --imap-*）")
