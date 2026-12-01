@@ -230,8 +230,8 @@ def _normalize_candidates(raw: dict[str, Any], forms: list[dict[str, Any]], *, f
         # 完全不校验），LLM 可以把「腾讯/华为」之类凭空内容写进证据，并一路
         # 进入 SOW。两种模式都必须溯源。
         source_texts = [str(answer.get("value", "")) for source in forms for answer in source.get("answers", [])]
-        def quoted(value):
-            return isinstance(value, str) and bool(value.strip()) and any(value.strip() in source for source in source_texts)
+        def quoted(value, _texts=source_texts):
+            return isinstance(value, str) and bool(value.strip()) and any(value.strip() in source for source in _texts)
         normalized_evidence = [entry for entry in normalized_evidence if quoted(entry["answer_excerpt"])]
         if format_only:
             # Format-only is extractive: generated claims are never silently

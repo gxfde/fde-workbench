@@ -370,7 +370,7 @@ def match_package(
 
     top_n = int(DISPATCH_CONSTANTS["top_n"])
     created: list[tuple[DispatchOffer, dict[str, Any]]] = []
-    for rank, (key, entry, stage_b) in enumerate(ranked[:top_n], start=1):
+    for rank, (_key, entry, stage_b) in enumerate(ranked[:top_n], start=1):
         profile = entry["profile"]
         breakdown = {
             "rule_version": version.id,

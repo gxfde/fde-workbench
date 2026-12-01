@@ -324,7 +324,7 @@ def test_simulation_tools_have_no_external_effects(operator, seeded_scenarios):
 
 def test_viewer_is_rejected_across_the_training_lab_surface(viewer):
     """权限越权：viewer 全线 403（读与写）。"""
-    for path, method in (
+    for path, _method in (
         ("/api/v1/simulation/scenarios", "get"),
         ("/api/v1/simulation/runs", "get"),
         ("/api/v1/simulation/findings", "get"),

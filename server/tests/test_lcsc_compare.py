@@ -18,7 +18,7 @@ def test_comparison_is_account_scoped_and_does_not_rerun_browser(client, db_sess
             json={'skill_key': variant, 'query':'STM32F103C8T6', 'fields':['parameters'], 'track':False})
         assert response.status_code == 200
         ids.append(response.json['data']['id'])
-    for identifier, model_name in zip(ids, ('deepseek-flash', 'jev-1.13.0')):
+    for identifier, model_name in zip(ids, ('deepseek-flash', 'jev-1.13.0'), strict=False):
         run = db_session.get(LcscSkillRun, identifier)
         run.steps_json = [
             {'action':'navigate','detail':'打开首页','duration_ms':500,'model':None,'usage':{'input_tokens':0,'output_tokens':0},'cost':{'cny_estimate':'0'}},

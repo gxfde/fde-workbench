@@ -85,9 +85,9 @@ jobs:
           .venv/bin/python -m pip install pip-audit
           .venv/bin/python -m pip_audit -r requirements.lock --progress-spinner off
 
-      - name: ruff (F401/F841 unused imports & variables)
+      - name: ruff (F401/F841 unused imports & variables + B bugbear)
         working-directory: server
-        run: .venv/bin/python -m ruff check --select F401,F841 src tests
+        run: .venv/bin/python -m ruff check --select F401,F841,B src tests
 
       - name: archify diagram freshness (图纸口径防陈旧闸)
         # 图纸里的「N 蓝图 / N 路由 / N 表 / N 迁移」必须与机器可读结构口径

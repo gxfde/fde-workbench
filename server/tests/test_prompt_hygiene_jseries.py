@@ -74,7 +74,7 @@ def _system_message_contents(path: Path) -> list[tuple[int, ast.expr]]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Dict):
             role_val = content_val = None
-            for k, v in zip(node.keys, node.values):
+            for k, v in zip(node.keys, node.values, strict=False):
                 if isinstance(k, ast.Constant) and k.value == "role":
                     role_val = v
                 elif isinstance(k, ast.Constant) and k.value == "content":

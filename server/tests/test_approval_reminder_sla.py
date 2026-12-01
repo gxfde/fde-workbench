@@ -118,7 +118,7 @@ def test_backoff_thresholds_shape() -> None:
     # 退避序列单调递增且四档（10 分钟起步、24 小时封顶）——钉死口径防误改
     assert APPROVAL_REMINDER_BACKOFF_MINUTES == (10, 60, 240, 1440)
     thresholds = list(APPROVAL_REMINDER_BACKOFF_MINUTES)
-    assert all(a < b for a, b in zip(thresholds, thresholds[1:]))
+    assert all(a < b for a, b in zip(thresholds, thresholds[1:], strict=False))
 
 
 # ---------------------------------------------------------------------------

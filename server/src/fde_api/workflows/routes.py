@@ -128,7 +128,7 @@ def list_workflow_runs_route(project_id):
         try:
             limit = int(raw)
         except ValueError:
-            raise WorkflowRunError("invalid_request", "limit 必须是整数。", 400)
+            raise WorkflowRunError("invalid_request", "limit 必须是整数。", 400) from None
         if not 1 <= limit <= executor.RUN_LIST_LIMIT_MAX:
             raise WorkflowRunError(
                 "invalid_request", f"limit 须在 1..{executor.RUN_LIST_LIMIT_MAX}。", 400

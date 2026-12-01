@@ -56,11 +56,11 @@ target-version = "py312"
 # 静态基线只锁「会咬人」的一类：未使用导入（F401）与未使用局部变量（F841）。
 # 其余规则（命名/文档字符串/复杂度）留待后续增量引入，不在本轮大范围改动代码。
 [tool.ruff.lint]
-select = ["F401", "F841"]
+select = ["F401", "F841", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 # 测试目录允许再导出 pytest fixture（跨文件复用 fixture 工厂）。
-"tests/*" = ["F401"]
+"tests/*" = ["F401", "B017"]  # B017: assertRaises(Exception) 是测试里刻意的「任何异常」断言
 
 [tool.mypy]
 python_version = "3.12"

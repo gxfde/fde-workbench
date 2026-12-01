@@ -841,7 +841,7 @@ def _rollback(written: list[tuple[str, str, bytes | None]], runner: GitRunner, w
     运行时 porcelain 守门——回滚自身 OSError 被吞，残留表现为下一次操作的
     dirty_tree_conflict 409（不静默污染后续成功）；运行时 porcelain 复核与
     告警归 WP4 修复闭环面（预算内失败观测正是其输入）。"""
-    for path, kind, saved in reversed(written):
+    for path, _kind, saved in reversed(written):
         target = ws_root / path
         try:
             if saved is None:

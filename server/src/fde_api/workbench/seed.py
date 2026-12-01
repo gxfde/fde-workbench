@@ -513,7 +513,7 @@ def _insert_industry_seed_form(
         )
         session.add(section_row)
         session.flush()
-        for field_order, field in enumerate(section["fields"], start=10):
+        for _field_order, field in enumerate(section["fields"], start=10):
             session.add(
                 TemplateResearchField(
                     section_id=section_row.id,

@@ -27,7 +27,7 @@ def list_execution_facts(project_id):
     try:
         limit = int(raw_limit) if raw_limit is not None else None
     except ValueError:
-        raise service.EvidenceServiceError("invalid_request", "limit 必须是整数。", 400)
+        raise service.EvidenceServiceError("invalid_request", "limit 必须是整数。", 400) from None
     data = service.execution_facts(
         actor=g.current_user,
         project_id=project_id,

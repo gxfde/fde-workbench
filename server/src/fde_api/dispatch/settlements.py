@@ -265,7 +265,7 @@ def allocate_five_seats(
             f"空缺席位只能是非平台席位，非法键：{sorted(bad_vacant)}。",
             422,
         )
-    for seat, code in vacant.items():
+    for _seat, code in vacant.items():
         if code not in ALLOCATION_REASON_CODES:
             raise DispatchServiceError(
                 "invalid_vacancy_reason",

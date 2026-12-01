@@ -458,7 +458,7 @@ def direct_tool_completion(
             # propose tier's drafts live in ontology-service, not here (AF1
             # 提议档，docs/ai-fde/04 §3.1) — so rolling back loses nothing.
             db_session.rollback()
-            for call, result, meta in zip(tool_calls, results, tool_metas):
+            for _call, result, meta in zip(tool_calls, results, tool_metas, strict=False):
                 # AF1-WP4 N1（挂账「直连循环持久审计留痕」的数据面前提）：
                 # trace 项带载荷摘要——automation output 留痕随之携带载荷；
                 # 判定语义零变化（载荷为附加留痕，截断失败＝None）。

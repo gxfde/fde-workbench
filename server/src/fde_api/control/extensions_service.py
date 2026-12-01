@@ -804,8 +804,6 @@ def decide_plugin_change(*, user: User, request_id: str, payload: dict[str, Any]
                     "user_id": change.target_user_id, "request_id": change.id,
                 })
             except ControlServiceError:
-                raise
-            except ControlServiceError:
                 # AI Server emits controlled Chinese compatibility/verification
                 # errors; keep these actionable instead of hiding them as 502.
                 raise

@@ -213,7 +213,7 @@ def _validate_card(
     if unknown_groups:
         _fail(f"card {agent_key}: unknown function_groups {sorted(unknown_groups)}")
     task_keys: dict[str, bool] = {}
-    for key, group in group_by_key.items():
+    for _key, group in group_by_key.items():
         for task in group["tasks"]:
             task_keys[task["key"]] = bool(task["requires_egress"])
     enabled, disabled = set(card["enabled_tasks"]), set(card["disabled_tasks"])

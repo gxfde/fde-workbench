@@ -36,7 +36,7 @@ def superseded_finding_ids(session: Any, findings: list[SimulationFinding]) -> s
         ):
             owner_layer[str(eval_id)] = (str(layer), str(eval_run))
     latest_human: dict[str, str] = {}
-    for eval_id, (layer, eval_run) in owner_layer.items():
+    for _eval_id, (layer, eval_run) in owner_layer.items():
         if layer != "human" or eval_run in latest_human:
             continue
         newest = session.scalar(
