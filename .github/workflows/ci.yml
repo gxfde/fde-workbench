@@ -78,6 +78,13 @@ jobs:
           # 带 extras 的条目，新版 pip 直接拒绝（Constraints cannot have extras）。
           .venv/bin/python -m pip install -r requirements.lock -e ".[test,dev]"
 
+      - name: pip-audit (advisory — dependency CVEs in requirements.lock, non-blocking)
+        working-directory: server
+        continue-on-error: true
+        run: |
+          .venv/bin/python -m pip install pip-audit
+          .venv/bin/python -m pip_audit -r requirements.lock --progress-spinner off
+
       - name: ruff (F401/F841 unused imports & variables)
         working-directory: server
         run: .venv/bin/python -m ruff check --select F401,F841 src tests
@@ -253,6 +260,10 @@ jobs:
 
       - name: Install workspace dependencies
         run: npm ci
+
+      - name: npm audit (advisory — dependency CVEs, non-blocking)
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
       - name: typecheck (renderer + renderer tests, zero error)
         run: npx tsc -p desktop/tsconfig.web.json --noEmit

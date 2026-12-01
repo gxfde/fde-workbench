@@ -40,6 +40,9 @@ __pycache__/
 server/.venv/
 server/.venv-wsl/
 server/.env
+
+# Malformed test-command artifacts (e.g. "pytest ... --basetemp" paths concatenated into a dir name)
+server/testfde-workbench*/
 server/.fde-storage/
 
 # electron-builder 下载缓存（含 150MB electron zip）

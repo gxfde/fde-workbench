@@ -27,7 +27,7 @@
 | --- | --- |
 | 桌面平台 | Windows x64 便携版（免安装目录）已在 Windows 11 日常使用验收；NSIS 安装包与 macOS arm64 DMG 可构建但未做发行验收 |
 | 发布内容 | 提供源码，不附带已签名、已验收的安装包；不包含客户端自更新 |
-| 首次登录 | 空数据库初始化后使用 `admin` / `ChangeMe123!`，首次登录强制改密 |
+| 首次登录 | 空数据库初始化后使用 `admin` / `ChangeMe123!`，首次登录强制改密。**仅限 development/test**：`env=production` 时 `bootstrap-open-source` 拒绝内置口令，未设 `FDE_INITIAL_ADMIN_PASSWORD` 则命令拒绝执行 |
 | AI 功能 | 基础功能无需 AI Key；模型及其他外部集成由管理员分别配置 |
 
 > [!IMPORTANT]
@@ -44,7 +44,7 @@
 | 项目负责人、FDE 工程师、查看者等角色权限 | **报价 / 收款（里程碑）/ 合同**商务看板；标准 FDE 项目模板一键派生 | 行业模板、文档模板、模块管理、用户管理、系统配置 |
 | 集成桥：本地 openfde / fdeops 工作目录在台内的只读投影 | 任务中心：后台任务、自动化执行与工作流人工审批集中可见 | 桌面端内嵌「使用帮助」：模块操作 + 门禁流程 + 实操示例 |
 
-安全基线（默认启用）：argon2 口令哈希；15 分钟 access token + 30 天轮换 refresh token，改密后旧令牌立即失效；登录连续失败 5 次锁定约 15 分钟（Redis 计数，Redis 不可用时静默放行不影响认证）；API 容器非 root 运行；模型 API Key 等密钥后端加密保存且不经 API 回显。
+安全基线（默认启用）：argon2 口令哈希；15 分钟 access token + 30 天轮换 refresh token，改密后旧令牌立即失效；登录连续失败 5 次锁定约 15 分钟（Redis 计数；Redis 不可用时**记 WARNING 后放行**、不影响认证，对外暴露部署可设 `FDE_LOGIN_RATE_FAIL_CLOSED=1` 改为拒绝）；API 容器非 root 运行；模型 API Key 等密钥后端加密保存且不经 API 回显。
 
 ## 平台支持
 
@@ -138,8 +138,11 @@ docker compose exec api flask --app fde_api.wsgi:app seed-document-templates
 | 项目 | 初始值 |
 | --- | --- |
 | 用户名 | `admin` |
-| 密码 | `ChangeMe123!` |
+| 密码 | development/test：`ChangeMe123!`；production：只能来自 `FDE_INITIAL_ADMIN_PASSWORD`，否则 bootstrap 拒绝执行 |
 | 首次登录 | 强制修改密码 |
+
+> [!WARNING]
+> `env=production` 下 `bootstrap-open-source` 不再接受内置口令，也不会把任何口令打到 stdout（部署日志/shell 历史不留痕）。内置口令只在回环/开发部署使用；任何对外可达的部署都应在 bootstrap 前设好 `FDE_INITIAL_ADMIN_PASSWORD`。
 
 > [!NOTE]
 > 登录连续失败 5 次会锁定约 15 分钟。首次登录前确认用的是上表口令，改密时不要反复试错。
