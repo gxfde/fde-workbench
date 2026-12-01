@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 
+import { normalizeAndCheckUscc } from "./uscc"
 import type { ApiResponse, BridgeResult } from "../../../shared/contracts"
 
 /**
@@ -24,6 +25,8 @@ interface RegistrationResult {
 
 const REGISTRATION_URL = "/api/v1/commercial/enterprise-registrations"
 
+
+
 export function EnterpriseRegisterPage() {
   const [displayName, setDisplayName] = useState("")
   const [subjectKey, setSubjectKey] = useState("")
@@ -41,6 +44,14 @@ export function EnterpriseRegisterPage() {
     setBusy(true)
     setError("")
     setNotice("")
+    const checked = normalizeAndCheckUscc(subjectKey)
+    if ("problem" in checked) {
+      setError(checked.problem)
+      setBusy(false)
+      return
+    }
+    const normalizedKey = checked.key
+    setSubjectKey(normalizedKey)
     try {
       const result = await window.fde.api.request<RegistrationResult>(REGISTRATION_URL, {
         method: "POST",
@@ -51,7 +62,7 @@ export function EnterpriseRegisterPage() {
           password,
           // 多客户 M2 收拢：注册面邮箱必填（邮箱验证通道，验证前账号不可登录）
           email,
-          subject_key: subjectKey,
+          subject_key: normalizedKey,
           problem_description: problemDescription,
         },
       })
@@ -94,7 +105,13 @@ export function EnterpriseRegisterPage() {
         </label>
         <label className="field">
           <span>统一社会信用代码</span>
-          <input value={subjectKey} onChange={(event) => setSubjectKey(event.target.value)} required />
+          <input
+            value={subjectKey}
+            onChange={(event) => setSubjectKey(event.target.value)}
+            required
+            placeholder="18 位；不含 I / O / S / V / Z"
+            maxLength={24}
+          />
         </label>
         <label className="field">
           <span>账号</span>

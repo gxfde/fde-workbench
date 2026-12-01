@@ -21,7 +21,7 @@ const viewerUser: UserDto = {
   role: "viewer",
 }
 
-const SUBJECT_KEY = "91110000TEST0000XX"
+const SUBJECT_KEY = "91110000ABCD0000XY"
 const SPACE_URL = `/api/v1/commercial/enterprise-spaces/${SUBJECT_KEY}`
 const CHOICE_URL = `${SPACE_URL}/paid-option-choices`
 const STORAGE_KEY = "fde.enterprise.subject_key"

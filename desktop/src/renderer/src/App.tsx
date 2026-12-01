@@ -5,6 +5,7 @@ import { BridgePage } from "./bridge/BridgePage"
 import { DispatchPage } from "./dispatch/DispatchPage"
 import { ChangePasswordPage } from "./auth/ChangePasswordPage"
 import { LoginPage } from "./auth/LoginPage"
+import { VerifyEmailPage } from "./auth/VerifyEmailPage"
 import { DangerConfirmProvider } from "./common/DangerConfirmProvider"
 import { ConfirmProvider } from "./common/ConfirmProvider"
 import { RouteErrorBoundary } from "./common/RouteErrorBoundary"
@@ -79,6 +80,7 @@ function AuthenticatedApp() {
     if (route.kind === "public-diagnostics-share") {
       return <PublicDiagnosticSharePage shareToken={route.shareToken} />
     }
+    if (route.kind === "verify-email") return <VerifyEmailPage verifyToken={route.verifyToken} />
     return route.kind === "enterprise-register" ? <EnterpriseRegisterPage /> : <LoginPage />
   }
   if (user.mustChangePassword) return <ChangePasswordPage />
@@ -116,6 +118,7 @@ function RoutePage({ route }: { route: AppRoute }) {
   if (route.kind === "partner-operations") return <PartnerOperationsPage />
   if (route.kind === "mentor-queue") return <MentorQueuePage />
   if (route.kind === "enterprise-register") return <EnterpriseRegisterPage />
+  if (route.kind === "verify-email") return <VerifyEmailPage verifyToken={route.verifyToken} />
   if (route.kind === "public-diagnostics") return <PublicDiagnosticPage />
   if (route.kind === "public-diagnostics-sample") return <PublicDiagnosticSamplePage />
   if (route.kind === "public-diagnostics-share") {

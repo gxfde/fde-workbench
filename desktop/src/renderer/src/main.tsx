@@ -10,6 +10,12 @@ import "./pages/pages.css"
 // 改名只改 shared/brand.ts，不再同步 HTML（HTML 初值仅是首帧占位）。
 document.title = PRODUCT_NAME
 
+// 邮箱验证链接是后端构造的路径形式 `/verify-email?token=…`（registration/service.py
+// 单一契约，不可改）；web 端静态部署落到 SPA 后桥接成 hash 路由（桌面 file:// 不命中）。
+import { bridgeVerifyEmailPath } from "./auth/VerifyEmailPage"
+
+bridgeVerifyEmailPath(window.location.pathname, window.location.search)
+
 const root = document.getElementById("root")
 if (!root) throw new Error("Renderer root is missing.")
 

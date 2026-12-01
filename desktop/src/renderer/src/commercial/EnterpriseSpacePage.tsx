@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 
+import { normalizeAndCheckUscc } from "./uscc"
+
 import { useAuth } from "../auth/AuthProvider"
 
 /**
@@ -100,17 +102,23 @@ export function EnterpriseSpacePage() {
       setError("请填写统一社会信用代码。")
       return
     }
+    const checked = normalizeAndCheckUscc(trimmed)
+    if ("problem" in checked) {
+      setError(checked.problem)
+      return
+    }
     setBusy(true)
     setError("")
     setNotice("")
     try {
+      const normalized = checked.key
       const payload = await apiRequest<SpacePayload>(
-        `/api/v1/commercial/enterprise-spaces/${encodeURIComponent(trimmed)}`,
+        `/api/v1/commercial/enterprise-spaces/${encodeURIComponent(normalized)}`,
         { method: "GET" },
       )
       setSpace(payload)
       try {
-        window.localStorage.setItem(SUBJECT_STORAGE_KEY, trimmed)
+        window.localStorage.setItem(SUBJECT_STORAGE_KEY, normalized)
       } catch {
         // 本地存储不可用——不阻断
       }

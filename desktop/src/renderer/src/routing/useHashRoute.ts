@@ -18,6 +18,8 @@ export type AppRoute =
   /** M3 候选 5（C2 批次）：导师训练队列（登录即可；非导师呈现空态）。 */
   | { kind: "mentor-queue" }
   | { kind: "enterprise-register" }
+  /** 邮箱验证结果页（公开面）：verify token 是一次性消费凭证（只读结果，不打印不存）。 */
+  | { kind: "verify-email"; verifyToken: string }
   /** 获客诊断 T-14a：免注册访客界面（公开面；未登录也可进入）。 */
   | { kind: "public-diagnostics" }
   /** 工具内示例报告页（公开面；只读样例，不采集访客信息）。 */
@@ -81,6 +83,21 @@ export function parseHashRoute(hash: string): AppRoute {
   // M3 候选 5（C2 批次）：导师训练队列（登录即可；非导师 403 呈现空态）
   if (hash === "#mentor/queue") return { kind: "mentor-queue" }
   if (hash === "#enterprise-register") return { kind: "enterprise-register" }
+  // 邮箱验证结果页：token 走 hash 路径段（字符集与长度上界同 token_urlsafe 形态，
+  // 与 #diagnostics/share/ 同构；非法形态回落 projects 不确认路由存在）。
+  const verifyPrefix = "#/verify-email/"
+  if (hash.startsWith(verifyPrefix)) {
+    const rawToken = hash.slice(verifyPrefix.length)
+    try {
+      const verifyToken = decodeURIComponent(rawToken)
+      if (/^[A-Za-z0-9_-]{1,128}$/.test(verifyToken)) {
+        return { kind: "verify-email", verifyToken }
+      }
+    } catch {
+      // 未闭合的百分号编码：按解析失败处理
+    }
+    return projectsRoute
+  }
   // 获客诊断 T-14a 公开面：分享令牌字符集与长度上界同 token_urlsafe 形态
   // （非法形态不确认路由存在——回落 projects，与既有解析失败口径一致）。
   if (hash === "#diagnostics") return { kind: "public-diagnostics" }
@@ -191,6 +208,7 @@ export function routeHash(route: AppRoute): string {
     case "public-diagnostics": return "#diagnostics"
     case "public-diagnostics-sample": return "#diagnostics/sample"
     case "public-diagnostics-share": return `#diagnostics/share/${encodeURIComponent(route.shareToken)}`
+    case "verify-email": return `#/verify-email/${encodeURIComponent(route.verifyToken)}`
     case "enterprise-space": return "#enterprise-space"
     case "task-center": return "#task-center"
     case "translator": return "#translator"

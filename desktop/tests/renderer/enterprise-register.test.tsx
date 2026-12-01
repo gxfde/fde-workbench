@@ -24,7 +24,7 @@ function mockBridge(apiRequest: ReturnType<typeof vi.fn>) {
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.type(screen.getByLabelText("企业名称（代号）"), "示例企业甲")
-  await user.type(screen.getByLabelText("统一社会信用代码"), "91110000TEST0000XX")
+  await user.type(screen.getByLabelText("统一社会信用代码"), "91110000ABCD0000XY")
   await user.type(screen.getByLabelText("账号"), "ent.a")
   await user.type(screen.getByLabelText("邮箱"), "ent.a@example.com")
   await user.type(screen.getByLabelText("密码"), "entropy-1")
@@ -63,7 +63,7 @@ describe("企业自助注册页（公开面）", () => {
         data: {
           user_id: "u-1",
           username: "ent.a",
-          subject_key: "91110000TEST0000XX",
+          subject_key: "91110000ABCD0000XY",
           quota_created: true,
           quota_state: "available",
         },
@@ -90,11 +90,11 @@ describe("企业自助注册页（公开面）", () => {
       display_name: "示例企业甲",
       password: "entropy-1",
       email: "ent.a@example.com",
-      subject_key: "91110000TEST0000XX",
+      subject_key: "91110000ABCD0000XY",
       problem_description: "固件交付周期长，需要自动化流水线。",
     })
     expect(screen.getByRole("status")).toHaveTextContent("ent.a")
-    expect(screen.getByRole("status")).toHaveTextContent("91110000TEST0000XX")
+    expect(screen.getByRole("status")).toHaveTextContent("91110000ABCD0000XY")
   })
 
   it("M2 收拢语义：email 必填字段在场，成功提示告知需邮箱验证后才可登录", async () => {
@@ -104,7 +104,7 @@ describe("企业自助注册页（公开面）", () => {
         data: {
           user_id: "u-2",
           username: "ent.b",
-          subject_key: "91110000TEST0000XX",
+          subject_key: "91110000ABCD0000XY",
           quota_created: true,
           quota_state: "available",
           registration_state: "pending_email",
@@ -123,7 +123,7 @@ describe("企业自助注册页（公开面）", () => {
     expect(emailInput).toHaveAttribute("type", "email")
     expect(emailInput).toHaveAttribute("required")
     await user.type(screen.getByLabelText("企业名称（代号）"), "示例企业甲")
-    await user.type(screen.getByLabelText("统一社会信用代码"), "91110000TEST0000XX")
+    await user.type(screen.getByLabelText("统一社会信用代码"), "91110000ABCD0000XY")
     await user.type(screen.getByLabelText("账号"), "ent.b")
     await user.type(screen.getByLabelText("邮箱"), "ent.b@example.com")
     await user.type(screen.getByLabelText("密码"), "entropy-1")
@@ -156,6 +156,47 @@ describe("企业自助注册页（公开面）", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("注册尝试过于频繁")
     expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
+  it("USCC 预检：长度不足即拦（后端零调用），提示可读", async () => {
+    const apiRequest = vi.fn().mockResolvedValue(ok({ status: 200, data: null, error: null }))
+    mockBridge(apiRequest)
+    const { renderApp } = await import("./test-utils")
+    renderApp(<App />)
+    const user = userEvent.setup()
+
+    await screen.findByRole("heading", { name: "企业注册" })
+    await user.type(screen.getByLabelText("企业名称（代号）"), "示例企业甲")
+    await user.type(screen.getByLabelText("统一社会信用代码"), "91110000ABCD0000")
+    await user.type(screen.getByLabelText("账号"), "ent.c")
+    await user.type(screen.getByLabelText("邮箱"), "ent.c@example.com")
+    await user.type(screen.getByLabelText("密码"), "entropy-1")
+    await user.type(screen.getByLabelText("要解决的业务问题"), "预检负例。")
+    await user.click(screen.getByRole("button", { name: "提交注册" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("须为 18 位")
+    expect(apiRequest).not.toHaveBeenCalled()
+  })
+
+  it("USCC 预检：非法字符（I/O/S/V/Z 族）拦下并点名，后端零调用", async () => {
+    const apiRequest = vi.fn().mockResolvedValue(ok({ status: 200, data: null, error: null }))
+    mockBridge(apiRequest)
+    const { renderApp } = await import("./test-utils")
+    renderApp(<App />)
+    const user = userEvent.setup()
+
+    await screen.findByRole("heading", { name: "企业注册" })
+    await user.type(screen.getByLabelText("企业名称（代号）"), "示例企业甲")
+    await user.type(screen.getByLabelText("统一社会信用代码"), "91110000ABSD0000XY")
+    await user.type(screen.getByLabelText("账号"), "ent.d")
+    await user.type(screen.getByLabelText("邮箱"), "ent.d@example.com")
+    await user.type(screen.getByLabelText("密码"), "entropy-1")
+    await user.type(screen.getByLabelText("要解决的业务问题"), "预检负例二。")
+    await user.click(screen.getByRole("button", { name: "提交注册" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("非法字符")
+    expect(screen.getByRole("alert")).toHaveTextContent("S")
+    expect(apiRequest).not.toHaveBeenCalled()
   })
 
   it("桥层失败如实呈现错误", async () => {
