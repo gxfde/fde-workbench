@@ -203,6 +203,43 @@ def test_bootstrap_open_source_creates_initial_admin_despite_system_seed_user(
     assert seeded.password_hash == ""
 
 
+def test_bootstrap_open_source_refuses_built_in_default_in_production(
+    app, db_session, monkeypatch
+):
+    """production must not seed the well-known default, even without env vars.
+
+    Before this guard a fresh production database bootstrapped with
+    ``admin / ChangeMe123!`` and stayed that way until the owner's first login.
+    """
+    monkeypatch.setattr(app.config["SETTINGS"], "env", "production")
+    monkeypatch.delenv("FDE_INITIAL_ADMIN_PASSWORD", raising=False)
+
+    result = app.test_cli_runner().invoke(args=["bootstrap-open-source"])
+
+    assert result.exit_code != 0
+    assert "FDE_INITIAL_ADMIN_PASSWORD" in result.output + str(result.exception)
+    db_session.expire_all()
+    assert db_session.scalars(select(User).where(User.username == "admin")).first() is None
+
+
+def test_bootstrap_open_source_production_uses_env_password_without_printing_it(
+    app, db_session, monkeypatch
+):
+    monkeypatch.setattr(app.config["SETTINGS"], "env", "production")
+    monkeypatch.setenv("FDE_INITIAL_ADMIN_PASSWORD", INITIAL_PASSWORD)
+
+    result = app.test_cli_runner().invoke(args=["bootstrap-open-source"])
+
+    assert result.exit_code == 0
+    assert "initial_admin_created=True" in result.output
+    assert "initial_password_source=env" in result.output
+    assert INITIAL_PASSWORD not in result.output
+    db_session.expire_all()
+    admin = db_session.scalars(select(User).where(User.username == "admin")).one()
+    assert admin.must_change_password is True
+    assert admin.password_hash != ""
+
+
 def test_bootstrap_open_source_keeps_existing_admin_on_rerun(app, db_session):
     runner = app.test_cli_runner()
     assert runner.invoke(args=["bootstrap-open-source"]).exit_code == 0

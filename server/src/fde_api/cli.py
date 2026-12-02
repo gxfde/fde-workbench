@@ -5,7 +5,7 @@ import os
 import time
 
 import click
-from flask import Flask
+from flask import Flask, current_app
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -25,6 +25,32 @@ logger = logging.getLogger(__name__)
 # How often the worker sweeps for jobs whose owner died.
 RECONCILE_INTERVAL_SECONDS = 60
 
+# Built-in forced-change password for development/test bootstrap only.
+BUILT_IN_INITIAL_PASSWORD = "ChangeMe123!"
+
+
+def _bootstrap_initial_password(settings: object) -> tuple[str, str]:
+    """Return ``(password, source)`` for the forced-change initial admin.
+
+    development/test keep the built-in default (printed once, forced change on
+    first login). production refuses the built-in default and requires
+    ``FDE_INITIAL_ADMIN_PASSWORD`` — the same contract as ``create-admin`` —
+    so no credential is ever printed to stdout or captured in deploy logs.
+    """
+    if getattr(settings, "env", None) != "production":
+        return BUILT_IN_INITIAL_PASSWORD, "built-in-default"
+    provided = os.environ.get("FDE_INITIAL_ADMIN_PASSWORD")
+    if not provided:
+        raise click.ClickException(
+            "bootstrap-open-source refuses the built-in initial password in production; "
+            "set FDE_INITIAL_ADMIN_PASSWORD before bootstrapping."
+        )
+    try:
+        validate_password_strength(provided)
+    except AuthServiceError as error:
+        raise click.ClickException(error.message) from None
+    return provided, "env"
+
 
 def register_cli(app: Flask) -> None:
     @app.cli.command("bootstrap-open-source")
@@ -37,6 +63,9 @@ def register_cli(app: Flask) -> None:
         )
         from fde_api.orgs.org_scope import ensure_internal_org
 
+        initial_password, password_source = _bootstrap_initial_password(
+            current_app.config["SETTINGS"]
+        )
         session = db.session()
         try:
             with session.begin():
@@ -59,10 +88,13 @@ def register_cli(app: Flask) -> None:
                 )
                 if existing_users == 0:
                     session.add(User(username="admin", display_name="系统管理员", role=ROLE_ADMIN,
-                                     password_hash=hash_password("ChangeMe123!"), must_change_password=True, is_active=True))
+                                     password_hash=hash_password(initial_password), must_change_password=True, is_active=True))
             skills_created = seed_public_skills()
-            click.echo(f"bootstrap_complete initial_admin_created={existing_users == 0} public_skills_created={skills_created}")
-            if existing_users == 0:
+            click.echo(
+                f"bootstrap_complete initial_admin_created={existing_users == 0} "
+                f"public_skills_created={skills_created} initial_password_source={password_source}"
+            )
+            if existing_users == 0 and password_source == "built-in-default":
                 click.echo("Initial login: admin / ChangeMe123! (password change is required immediately)")
         finally:
             session.close()

@@ -1416,7 +1416,7 @@ def latest_sealed_mandatory_minutes(
         family_ids.update(
             session.scalars(select(AgentRun.id).where(AgentRun.idempotency_key == idempotency_key))
         )
-    for minutes, meeting in session.execute(
+    for minutes, _meeting in session.execute(
         select(ReviewMeetingMinutes, ReviewMeeting)
         .join(ReviewMeeting, ReviewMeeting.id == ReviewMeetingMinutes.meeting_id)
         .where(ReviewMeeting.trigger == "mandatory", ReviewMeeting.triggered_by_run_id.in_(family_ids))

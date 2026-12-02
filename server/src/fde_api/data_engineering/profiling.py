@@ -122,7 +122,7 @@ def _parse_csv(data: bytes, name: str, *, strict: bool = False) -> list[dict[str
         if len(fields) != len(header):
             error_rows += 1  # 列数错位 = 解析失败行，如实计数（不丢行）
             continue
-        rows.append(dict(zip(header, fields)))
+        rows.append(dict(zip(header, fields, strict=False)))
 
     return [_table(name, header, rows, error_rows, truncated)]
 
@@ -158,7 +158,7 @@ def _parse_xlsx(data: bytes) -> list[dict[str, Any]]:
                     continue
                 rows.append({
                     column: "" if value is None else str(value)
-                    for column, value in zip(header, values)
+                    for column, value in zip(header, values, strict=False)
                 })
             tables.append(_table(sheet.title, header, rows, error_rows, truncated))
     finally:

@@ -17,7 +17,7 @@ if (!python) {
 }
 
 const extraArgs = process.argv.slice(2)
-const args = extraArgs.length > 0 ? extraArgs : ["check", "--select", "F401,F841", "src", "tests"]
+const args = extraArgs.length > 0 ? extraArgs : ["check", "--select", "F401,F841,B", "src", "tests"]
 const child = spawn(python, ["-m", "ruff", ...args], {
   cwd: serverRoot,
   stdio: "inherit",

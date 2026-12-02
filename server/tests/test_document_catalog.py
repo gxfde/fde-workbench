@@ -25,7 +25,7 @@ def test_catalog_contains_all_document_types():
     catalog = load_document_catalog()
     assert set(catalog) == EXPECTED_KEYS
     assert len(catalog) == 17
-    for key, entry in catalog.items():
+    for _key, entry in catalog.items():
         assert isinstance(entry["name"], str) and entry["name"]
         assert entry["source"] in {"built"} or str(entry["source"]).endswith(".docx")
         assert isinstance(entry["modules"], list)

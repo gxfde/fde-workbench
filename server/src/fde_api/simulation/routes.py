@@ -53,7 +53,7 @@ def _int_arg(name: str, default: int | None = None) -> int | None:
     try:
         return int(raw)
     except ValueError:
-        raise service.ScenarioServiceError("invalid_request", f"{name} 必须是整数。", 400)
+        raise service.ScenarioServiceError("invalid_request", f"{name} 必须是整数。", 400) from None
 
 
 # ---------------------------------------------------------------------------

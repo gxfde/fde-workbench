@@ -1643,7 +1643,7 @@ def _require_host_poll_enabled(settings: Any) -> None:
 def _verify_host_poll_token(settings: Any, presented: str) -> str:
     """令牌比对（sha256 恒定时间性要求低——哈希后常量比对即可）；返回入库 hash。"""
     digest = _host_poll_token_hash(presented)
-    expected = _host_poll_token_hash(getattr(settings, "agent_host_poll_token").get_secret_value())
+    expected = _host_poll_token_hash(settings.agent_host_poll_token.get_secret_value())
     if digest != expected:
         raise _error("host_poll_forbidden", "宿主轮询令牌无效。", 403)
     return digest

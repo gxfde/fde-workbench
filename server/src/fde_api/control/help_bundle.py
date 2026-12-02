@@ -35,7 +35,7 @@ def section_index() -> list[dict[str, str]]:
         return []
     sections = _sections(text)
     return [{"number": number, "title": title, "characters": str(end - start)}
-            for (number, title, start), end in zip(sections, [s[2] for s in sections[1:]] + [len(text)])]
+            for (number, title, start), end in zip(sections, [s[2] for s in sections[1:]] + [len(text)], strict=False)]
 
 
 def fetch_section(heading: str = "", start: int = 0) -> dict[str, object]:
@@ -55,7 +55,7 @@ def fetch_section(heading: str = "", start: int = 0) -> dict[str, object]:
     matched = ""
     if heading.strip():
         wanted = heading.strip().lower()
-        for number, title, pos in _sections(text):
+        for _number, title, pos in _sections(text):
             if wanted in title.lower():
                 offset = pos
                 matched = title

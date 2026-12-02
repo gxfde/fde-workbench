@@ -285,7 +285,7 @@ def test_sum_invariant_holds_across_all_vacancy_combos(db_session):
         five_sum = sum((row.amount for row in rows.values()), Decimal(0))
         assert five_sum == settlement.base_amount, vacant
         _assert_mirror_sum(settlement, settlement.base_amount)
-        for seat, row in rows.items():
+        for _seat, row in rows.items():
             if row.status == "vacant":
                 assert row.amount == Decimal("0")
                 assert row.reason_code in ALLOCATION_REASON_CODES

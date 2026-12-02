@@ -445,7 +445,7 @@ class TestResultBindings:
         assert len(ERROR_STATUS) == 15
         assert ERROR_STATUS["rollback_not_supported"] == 200
         assert ERROR_STATUS["compensation_failed"] == 200
-        for code, status in ERROR_STATUS.items():
+        for code, _status in ERROR_STATUS.items():
             obj = build_error(code, "脱敏说明", retryable=False)
             assert obj["code"] == code
         with pytest.raises(ValueError):

@@ -163,7 +163,7 @@ def test_v2_egress_allowlist_provisions_and_reclaims_per_run_network() -> None:
     # ② 白名单逐条 ACCEPT 置顶；③ 本子网 REJECT 兜底（只作用本 run 子网）
     accept_rules = [argv for argv in argvs[1:3] if "ACCEPT" in argv]
     assert len(accept_rules) == 2
-    for rule, cidr in zip(accept_rules, ("93.184.216.0/24", "10.0.0.5/32")):
+    for rule, cidr in zip(accept_rules, ("93.184.216.0/24", "10.0.0.5/32"), strict=False):
         assert "-I" in rule and "-d" in rule and cidr in rule and subnet in rule
     reject_rule = argvs[3]
     assert "-A" in reject_rule and "-d" not in reject_rule and "REJECT" in reject_rule

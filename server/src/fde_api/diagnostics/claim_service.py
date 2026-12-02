@@ -346,7 +346,7 @@ def accept_claim(
             if "uq_lead_diagnostic_claims_ledger" not in detail:
                 raise
             if attempt >= 4:
-                raise _error("ledger_seq_conflict", "台账序号冲突，请重试。", 409)
+                raise _error("ledger_seq_conflict", "台账序号冲突，请重试。", 409) from error
             continue
     raise _error("ledger_seq_conflict", "台账序号冲突，请重试。", 409)
 

@@ -360,7 +360,7 @@ def test_industry_template_seeds_are_idempotent_and_complete(db_session):
         sections = list(db_session.scalars(select(TemplateResearchSection).where(
             TemplateResearchSection.form_id == form.id).order_by(TemplateResearchSection.sort_order)))
         assert len(sections) == len(seed["form"]["sections"])
-        for section, expected in zip(sections, seed["form"]["sections"]):
+        for section, expected in zip(sections, seed["form"]["sections"], strict=False):
             fields = db_session.scalars(select(TemplateResearchField).where(
                 TemplateResearchField.section_id == section.id)).all()
             assert len(fields) == len(expected["fields"])

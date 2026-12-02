@@ -181,8 +181,8 @@ def submit_action(
     *,
     actor: User,
     payload: Any,
-    whitelist_gate=_FailClosedWhitelist(),
-    dispatch=_UnwiredDispatch(),
+    whitelist_gate=_FailClosedWhitelist(),  # noqa: B008 — intentional fail-closed sentinel default
+    dispatch=_UnwiredDispatch(),  # noqa: B008 — intentional not-wired sentinel default
     rollback_supported: bool = False,
 ) -> dict[str, Any]:
     """提交单步动作执行（租户绑定 → 五层编排 → 在途锁 → 落库 → 契约结果）。
