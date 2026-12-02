@@ -16,7 +16,8 @@ _BASE: dict[str, str] = {
 
 
 def _make(**extra: object) -> Settings:
-    return Settings(env="test", **_BASE, **extra)  # type: ignore[arg-type]
+    # _env_file=None：不读本地 server/.env（CI 无 .env；fde-167）
+    return Settings(_env_file=None, env="test", **_BASE, **extra)  # type: ignore[arg-type, call-arg]
 
 
 def test_ontology_disabled_by_default() -> None:

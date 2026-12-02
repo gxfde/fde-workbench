@@ -18,12 +18,13 @@
 from __future__ import annotations
 
 import re
+import warnings
 from datetime import date
 from pathlib import Path
 
 import pytest
 from sqlalchemy import func, inspect, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SAWarning
 from sqlalchemy.orm import Session
 
 from conftest import INITIAL_PASSWORD
@@ -283,6 +284,36 @@ def test_enterprise_leader_project_stamps_own_org(db_session: Session) -> None:
     db_session.add(project)
     db_session.flush()
     assert project.org_id == org_a.id
+
+
+def test_relationship_leader_project_stamps_leader_org_without_warning(db_session: Session) -> None:
+    """经 relationship 构造（``Project(leader=…)``）的项目 → 归 leader 的 org，且不告警。
+
+    fde-169②（2026-12-02）真实场景（test_document_drafts_api._persist_project 等
+    夹具的构造形态）：构造器经 relationship 赋 leader，before_flush 时 FK 列
+    ``leader_user_id`` 尚未同步——旧代码把 None 直传 session.get(User, None)：
+    ① 触发 SAWarning "fully NULL primary key"（SQLAlchemy 明示未来升级为报错）；
+    ② 归属被**错标成 internal org**（leader 明明是企业身份）。回归钉两件事：
+    不告警（SAWarning 升级即红）＋ 按 leader 归属（错标回潮即红）。
+    """
+    org_a = _make_org(db_session, name="关系赋值企业A")
+    leader_a = _make_user(db_session, username="org.m1.rel-leader", org_id=org_a.id)
+    project = Project(
+        project_code="M1-REL-001",
+        name="关系赋值项目",
+        enterprise_code="客户D·行业·城市",
+        planned_start_date=date(2026, 12, 1),
+        leader=leader_a,  # relationship 赋值：flush 前列值是 None（真实夹具同形态）
+        template_snapshot={"modules": []},
+    )
+    db_session.add(project)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SAWarning)
+        db_session.flush()
+    assert project.leader_user_id == leader_a.id
+    assert project.org_id == org_a.id
+    assert org_of_project(project) == org_a.id
+
 
 
 def test_explicit_org_id_is_not_overridden(db_session: Session) -> None:

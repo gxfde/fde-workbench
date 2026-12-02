@@ -28,7 +28,12 @@ repos:
         types: [python]
       - id: pytest-server
         name: pytest (server, isolated PostgreSQL test database)
-        entry: node scripts/run-server-tests.mjs tests -q
+        # fde-168（2026-12-02）：与 CI 同参 -n 4 --dist loadfile——本机全量套件
+        # 59m34s（单进程）→ 20m22s（-n 4）。**有意不**改为「只跑受影响文件」：
+        # 2026-12-02 轮的三处真缺陷（收集期 ImportError / 邀请链×一人一 org /
+        # 架构图口径漂移）全部是本地定向回归放行、CI 全量套件抓出的——
+        # 降本靠并行，不靠缩小范围制造假绿。
+        entry: node scripts/run-server-tests.mjs tests -q -n 4 --dist loadfile
         language: system
         pass_filenames: false
         types: [python]

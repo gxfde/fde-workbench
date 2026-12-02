@@ -1,4 +1,4 @@
-"""宿主代理进程本体（goal-sprint r3；P2-b 架构半的最后一块）。
+r"""宿主代理进程本体（goal-sprint r3；P2-b 架构半的最后一块）。
 
 P2′①（#204）落了服务端咬合半（claim/receipt/status 三路由 + 状态机），
 本模块落宿主半：**轮询循环 → spawn zcode → 回执** 的宿主侧进程，跑在

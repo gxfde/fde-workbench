@@ -698,9 +698,10 @@ def test_settings_validator_requires_ses_surface(test_settings):
         ses_enabled=True,
     )
     with pytest.raises(ValueError, match="missing_ses_sender_configuration"):
-        Settings(**base, ses_topic_arn=TEST_ARN)
+        Settings(_env_file=None, **base, ses_topic_arn=TEST_ARN)  # _env_file=None：本地/CI 都不读 server/.env（fde-167）
     with pytest.raises(ValueError, match="missing_ses_topic_arn"):
         Settings(
+            _env_file=None,
             **base,
             ses_send_subdomain="mail.somwyn.com",
             ses_from_address="no-reply@mail.somwyn.com",
@@ -708,12 +709,14 @@ def test_settings_validator_requires_ses_surface(test_settings):
         )
     with pytest.raises(ValueError, match="ses_sender_domain_forbidden"):
         Settings(
+            _env_file=None,
             **base,
             ses_send_subdomain="mail.somwyn.com",
             ses_from_address="no-reply@somwyn.com",  # 主域不发信
             ses_topic_arn=TEST_ARN,
         )
     valid = Settings(
+        _env_file=None,
         **base,
         ses_send_subdomain="mail.somwyn.com",
         ses_from_address="no-reply@mail.somwyn.com",

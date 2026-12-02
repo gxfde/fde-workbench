@@ -40,7 +40,8 @@ def _settings(tmp_path: Path, *, enabled: bool) -> Settings:
             ontology_api_key=SecretStr("k"),
             ontology_signing_key=SecretStr("s"),
         )
-    return Settings(**kwargs)  # type: ignore[arg-type]
+    # _env_file=None：不读本地 server/.env（CI 无 .env；fde-167）
+    return Settings(_env_file=None, **kwargs)  # type: ignore[arg-type, call-arg]
 
 
 def _ontology_routes(app: Flask) -> set[str]:

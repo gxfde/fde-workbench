@@ -449,7 +449,7 @@ def wb_app_off(tmp_path: Path) -> Iterator[Flask]:
 
 
 
-    settings = Settings(env="test", **base)  # type: ignore[arg-type]
+    settings = Settings(env="test", **base, _env_file=None)  # type: ignore[arg-type, call-arg]  # fde-167
 
 
 
@@ -481,7 +481,11 @@ def wb_app(tmp_path: Path) -> Iterator[Flask]:
 
 
 
-    settings = Settings(
+    settings = Settings(  # type: ignore[call-arg]
+
+
+
+        _env_file=None,  # fde-167
 
 
 

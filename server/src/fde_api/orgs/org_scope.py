@@ -47,7 +47,22 @@ def _stamp_org_attribution(
     # 先戳项目（同事务里「建项目 + 事件留痕」时事件推导依赖项目已带归属）
     for obj in pending:
         if isinstance(obj, Project) and obj.org_id is None:
-            leader = session.get(User, obj.leader_user_id)
+            # leader 解析两分支（fde-169②，2026-12-02）：
+            # ① FK 列已同步 → 正常按 id 取；
+            # ② 构造器经 relationship 赋值（``Project(leader=…)``，测试夹具常见
+            #    形态）→ before_flush 时列值仍是 None，读实例 __dict__ 里的
+            #    pending 关系对象（不做任何懒加载）。旧代码把 None 直传主键 get，
+            #    既触发 SAWarning "fully NULL primary key"（SQLAlchemy 明示未来
+            #    版本将升级为报错），又把归属**错标成 internal org**——leader
+            #    明明可能是企业身份。两分支语义一致：按 leader 归属，无 leader
+            #    落 internal org。
+            leader = None
+            if obj.leader_user_id is not None:
+                leader = session.get(User, obj.leader_user_id)
+            else:
+                pending_leader = obj.__dict__.get("leader")
+                if pending_leader is not None:
+                    leader = pending_leader
             obj.org_id = (
                 leader.org_id if leader is not None else None
             ) or INTERNAL_ORG_ID
