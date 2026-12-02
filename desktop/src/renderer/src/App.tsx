@@ -36,6 +36,7 @@ import { CommercialOpsPage } from "./commercial/CommercialOpsPage"
 import { PartnerOperationsPage } from "./commercial/PartnerOperationsPage"
 import { MentorQueuePage } from "./commercial/MentorQueuePage"
 import { EnterpriseRegisterPage } from "./commercial/EnterpriseRegisterPage"
+import { PublicRoleTryPage } from "./commercial/PublicRoleTryPage"
 import { EnterpriseSpacePage } from "./commercial/EnterpriseSpacePage"
 import { PublicDiagnosticPage } from "./diagnostics/PublicDiagnosticPage"
 import { PublicDiagnosticSamplePage } from "./diagnostics/PublicDiagnosticSamplePage"
@@ -81,7 +82,9 @@ function AuthenticatedApp() {
       return <PublicDiagnosticSharePage shareToken={route.shareToken} />
     }
     if (route.kind === "verify-email") return <VerifyEmailPage verifyToken={route.verifyToken} />
-    return route.kind === "enterprise-register" ? <EnterpriseRegisterPage /> : <LoginPage />
+    if (route.kind === "public-try") return <PublicRoleTryPage initialRole={route.role} />
+    if (route.kind === "register") return <EnterpriseRegisterPage initialEntry={route.entry} />
+    return route.kind === "enterprise-register" ? <EnterpriseRegisterPage initialEntry="enterprise" /> : <LoginPage />
   }
   if (user.mustChangePassword) return <ChangePasswordPage />
   return (
@@ -117,7 +120,9 @@ function RoutePage({ route }: { route: AppRoute }) {
   if (route.kind === "commercial-ops") return <CommercialOpsPage />
   if (route.kind === "partner-operations") return <PartnerOperationsPage />
   if (route.kind === "mentor-queue") return <MentorQueuePage />
-  if (route.kind === "enterprise-register") return <EnterpriseRegisterPage />
+  if (route.kind === "enterprise-register") return <EnterpriseRegisterPage initialEntry="enterprise" />
+  if (route.kind === "register") return <EnterpriseRegisterPage initialEntry={route.entry} />
+  if (route.kind === "public-try") return <PublicRoleTryPage initialRole={route.role} />
   if (route.kind === "verify-email") return <VerifyEmailPage verifyToken={route.verifyToken} />
   if (route.kind === "public-diagnostics") return <PublicDiagnosticPage />
   if (route.kind === "public-diagnostics-sample") return <PublicDiagnosticSamplePage />

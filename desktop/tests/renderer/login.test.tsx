@@ -193,18 +193,18 @@ describe("desktop authentication experience", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("offers a public enterprise registration entry from the login page", async () => {
-    // 注册制试用开闸 R3：#enterprise-register 路由本就挂载（App.tsx 公开面），
-    // 但登录页此前没有可见入口 ⇒ 试用者拿不到入口。本例钉住「入口在 + 跳得进」。
+  it("offers public try and unified registration entries from the login page", async () => {
     installBridge(bridge())
     const user = userEvent.setup()
     renderApp(<App />)
 
     await screen.findByRole("heading", { name: PRODUCT_NAME })
-    const entry = screen.getByRole("link", { name: "企业自助注册" })
-    expect(entry).toHaveAttribute("href", "#enterprise-register")
+    const tryEntry = screen.getByRole("link", { name: "免登录体验" })
+    expect(tryEntry).toHaveAttribute("href", "#try")
+    const registerEntry = screen.getByRole("link", { name: "注册账号" })
+    expect(registerEntry).toHaveAttribute("href", "#register")
 
-    await user.click(entry)
+    await user.click(registerEntry)
     expect(await screen.findByRole("heading", { name: "企业注册" })).toBeVisible()
   })
 

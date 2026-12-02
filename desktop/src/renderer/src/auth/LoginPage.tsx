@@ -125,7 +125,9 @@ export function LoginPage() {
           （App.tsx），无导航入口 ⇒ 试用者拿不到入口。
         */}
         <p className="supporting-copy auth-register-entry">
-          还没有账号？<a className="button-link" href="#enterprise-register">企业自助注册</a>
+          想先看看怎么用？<a className="button-link" href="#try">免登录体验</a>
+          {" · "}
+          还没有账号？<a className="button-link" href="#register">注册账号</a>
         </p>
       </section>
     </main>

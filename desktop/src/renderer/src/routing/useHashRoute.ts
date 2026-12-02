@@ -18,6 +18,10 @@ export type AppRoute =
   /** M3 候选 5（C2 批次）：导师训练队列（登录即可；非导师呈现空态）。 */
   | { kind: "mentor-queue" }
   | { kind: "enterprise-register" }
+  /** 四入口统一注册页（公开面；与 #enterprise-register 同组件）。 */
+  | { kind: "register"; entry?: "enterprise" | "founder" | "deliverer" | "partner" }
+  /** 路线 B 公开面：角色体验中心（免登录，零 LLM / 零 URL 抓取）。 */
+  | { kind: "public-try"; role?: "founder" | "deliverer" | "partner" }
   /** 邮箱验证结果页（公开面）：verify token 是一次性消费凭证（只读结果，不打印不存）。 */
   | { kind: "verify-email"; verifyToken: string }
   /** 获客诊断 T-14a：免注册访客界面（公开面；未登录也可进入）。 */
@@ -83,6 +87,15 @@ export function parseHashRoute(hash: string): AppRoute {
   // M3 候选 5（C2 批次）：导师训练队列（登录即可；非导师 403 呈现空态）
   if (hash === "#mentor/queue") return { kind: "mentor-queue" }
   if (hash === "#enterprise-register") return { kind: "enterprise-register" }
+  if (hash === "#register") return { kind: "register" }
+  if (hash === "#register?entry=enterprise") return { kind: "register", entry: "enterprise" }
+  if (hash === "#register?entry=founder") return { kind: "register", entry: "founder" }
+  if (hash === "#register?entry=deliverer") return { kind: "register", entry: "deliverer" }
+  if (hash === "#register?entry=partner") return { kind: "register", entry: "partner" }
+  if (hash === "#try") return { kind: "public-try" }
+  if (hash === "#try/founder") return { kind: "public-try", role: "founder" }
+  if (hash === "#try/deliverer") return { kind: "public-try", role: "deliverer" }
+  if (hash === "#try/partner") return { kind: "public-try", role: "partner" }
   // 邮箱验证结果页：token 走 hash 路径段（字符集与长度上界同 token_urlsafe 形态，
   // 与 #diagnostics/share/ 同构；非法形态回落 projects 不确认路由存在）。
   const verifyPrefix = "#/verify-email/"
@@ -205,6 +218,8 @@ export function routeHash(route: AppRoute): string {
     case "partner-operations": return "#partner/operations"
     case "mentor-queue": return "#mentor/queue"
     case "enterprise-register": return "#enterprise-register"
+    case "register": return route.entry ? `#register?entry=${route.entry}` : "#register"
+    case "public-try": return route.role ? `#try/${route.role}` : "#try"
     case "public-diagnostics": return "#diagnostics"
     case "public-diagnostics-sample": return "#diagnostics/sample"
     case "public-diagnostics-share": return `#diagnostics/share/${encodeURIComponent(route.shareToken)}`
