@@ -137,6 +137,13 @@ class User(Base):
     org_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("orgs.id", ondelete="RESTRICT")
     )
+    # F2（2026-12-02，Vault fde-146）：平台身份的**显式标记**。此前「平台身份＝org_id IS NULL」
+    # 单一推断，自助注册用户（org_id=NULL）因此自动成为跨 org 平台身份。存量行迁移回填
+    # true（存量用户均为平台身份 ⇒ 回归面零变化）；注册面自此分配独立 org 并置 false。
+    # 授权判定见 orgs/isolation.is_platform_identity：admin 恒真，其余须标记**且** org 为空。
+    is_platform_user: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), nullable=False, server_default=UTC_TIMESTAMP_SQL
     )

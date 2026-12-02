@@ -203,6 +203,79 @@ def test_accept_already_in_org_conflict(db_session, client, settings, org_and_ow
     assert resp.status_code == 409
 
 
+def test_accept_moves_user_out_of_self_created_personal_org(
+    db_session, client, settings, org_and_owner
+):
+    """F2（2026-12-02，Vault fde-146）：注册面改「一人一 org」后，受邀人自带**自建个人
+    org**——接受邀请必须允许把该空壳 org 让位给受邀企业 org。
+
+    背景：注册即建个人 org 后，「actor.org_id is not None ⇒ 409」的旧闸门会让邀请链
+    对**所有新注册者**直接失效（M5 e2e 即因此红）。放行口径收窄到「本人自建的空壳
+    个人 org」：无主体键 ＋ 由本人创建。
+    """
+    from sqlalchemy import text as _text
+
+    org, owner = org_and_owner
+    invite = owner.post(
+        INVITE_URL(org.id), json={"invited_email": "invitee@example.com"}
+    ).json["data"]
+    invitee = _make_user(db_session, settings, client, role="viewer", email="invitee@example.com")
+    personal = Org(
+        org_type="enterprise",
+        name=f"个人主体 · {invitee.user.username}",
+        subject_key=None,
+        created_by_user_id=invitee.user.id,
+    )
+    db_session.add(personal)
+    db_session.commit()
+    invitee.user.org_id = personal.id
+    db_session.commit()
+
+    resp = invitee.post(ACCEPT_URL, json={"token": invite["token"]})
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    assert resp.json["data"]["state"] == "accepted"
+    # 路由在独立事务提交；以裸 SQL 绕过身份映射缓存读取已提交态
+    org_id = db_session.execute(
+        _text("SELECT org_id FROM users WHERE id = :uid"),
+        {"uid": invitee.user.id},
+    ).scalar()
+    assert org_id == org.id
+
+
+def test_accept_rejected_when_personal_org_created_by_another_user(
+    db_session, client, settings, org_and_owner
+):
+    """让位标记必须指向**本人**：他人建的同名 org 不构成让位理由 ⇒ 仍 409。
+
+    这是「自建个人 org」放行口径的另一半钉——防止放宽闸门变成跨企业横跳的后门。
+    """
+    from sqlalchemy import text as _text
+
+    org, owner = org_and_owner
+    invite = owner.post(
+        INVITE_URL(org.id), json={"invited_email": "invitee@example.com"}
+    ).json["data"]
+    invitee = _make_user(db_session, settings, client, role="viewer", email="invitee@example.com")
+    other_personal = Org(
+        org_type="enterprise",
+        name=f"他人主体 · {uuid4().hex[:8]}",
+        subject_key=None,
+        created_by_user_id="someone-else",
+    )
+    db_session.add(other_personal)
+    db_session.commit()
+    invitee.user.org_id = other_personal.id
+    db_session.commit()
+
+    resp = invitee.post(ACCEPT_URL, json={"token": invite["token"]})
+    assert resp.status_code == 409, resp.get_data(as_text=True)
+    org_id = db_session.execute(
+        _text("SELECT org_id FROM users WHERE id = :uid"),
+        {"uid": invitee.user.id},
+    ).scalar()
+    assert org_id == other_personal.id
+
+
 def test_accept_already_accepted_conflict(db_session, client, settings, org_and_owner):
     org, owner = org_and_owner
     invite = owner.post(INVITE_URL(org.id), json={"invited_email": "invitee@example.com"}).json["data"]

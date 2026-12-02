@@ -278,7 +278,7 @@ def _leader() -> User:
 
 
 
-        id="u-leader", username="leader@test", role="project_lead", password_hash="x", is_active=True
+        id="u-leader", username="leader@test", role="project_lead", password_hash="x", is_active=True, is_platform_user=True
 
 
 
@@ -302,7 +302,7 @@ def _approver() -> User:
 
 
 
-        id="u-bo", username="bo@test", role="fde_engineer", password_hash="x", is_active=True
+        id="u-bo", username="bo@test", role="fde_engineer", password_hash="x", is_active=True, is_platform_user=True
 
 
 

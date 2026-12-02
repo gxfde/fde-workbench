@@ -667,11 +667,26 @@ def accept_org_member_invitation(
             403,
         )
     if actor.org_id is not None:
-        raise _error(
-            "already_in_org",
-            "当前账号已归属于某个组织，无法重复加入。",
-            409,
-        )
+        # F2（2026-12-02，Vault fde-146）：注册面已改「一人一 org」——个人主体注册者
+        # 自带一个**自建的个人 org**。受邀加入他人企业 org 是正常业务流（邀请链），
+        # 若一律拦「已有 org」，邀请链对所有新注册者直接失效（M5 e2e 即因此红）。
+        #
+        # 放行口径（窄）：**仅当当前 org 是本人自建的空壳个人 org** 时允许迁入受邀 org
+        # ——判据＝「无主体键（subject_key IS NULL）＋ 由本人创建（created_by_user_id
+        # == actor.id）」。已归属**企业** org（必带主体键）的账号仍 409：防止跨企业横跳。
+        current_org = session.get(Org, actor.org_id)
+        if (
+            current_org is None
+            or current_org.subject_key is not None
+            or current_org.created_by_user_id != actor.id
+        ):
+            raise _error(
+                "already_in_org",
+                "当前账号已归属于某个组织，无法重复加入。",
+                409,
+            )
+        # 个人 org 让位：迁入受邀 org。原个人 org 保留在库里不删——它可能已挂着项目
+        # 等外键引用，删除会引出第二类故障；它此时已无成员，是一条空壳记录。
     org = session.get(Org, invitation.org_id)
     if org is None:
         raise _error("org_not_found", "邀请所属组织不存在。", 404)

@@ -14,10 +14,12 @@
 - **初始角色矩阵**（ADR-M2 §2）：enterprise → project_lead（org 内）；
   founder/deliverer/partner → viewer（交付者的 fde_engineer 由供给池审核授予，
   本域零 dispatch 触碰；审核通过前不可接单＝viewer 结构性兜底）。
-- **建号即建 org**（ADR-M2 §2）：enterprise 入口按 subject_key get-or-create
-  ``orgs`` 行（org_type=enterprise；**同主体幂等**——第二经办人复用同一 org，
-  绝不新建绝不重置）；其余入口 org_id=NULL（个人主体；区域机构主体＝机构字段
-  存注册行，OWNER 拍板 2026-11-11 不扩 orgs 值域）。
+- **建号即建 org**（ADR-M2 §2；**F2 修订 2026-12-02，Vault fde-146，取代 11-11「其余入口
+  org_id=NULL」拍板**）：enterprise 入口按 subject_key get-or-create ``orgs`` 行
+  （org_type=enterprise；**同主体幂等**——第二经办人复用同一 org，绝不新建绝不重置）；
+  founder/deliverer/partner 入口**每个注册用户建独立 org**（org_type=enterprise、无主体键）
+  并置 ``is_platform_user=False``——此前 org_id=NULL 会让注册者按「org_id IS NULL」被
+  判成跨 org 平台身份；区域机构主体仍存注册行机构字段，不扩 orgs 值域。
 - **邮箱验证**：一次性令牌（sha256 指纹入库、明文只出现在邮件里——诊断匿名
   令牌同形态）；重发即轮换（旧链接失效）；SES 发信（``mailing/`` 复用），
   发送在注册事务提交之后（失败不回滚注册，响应如实标注，走重发路径）。
@@ -257,6 +259,31 @@ def _get_or_create_enterprise_org(
     return org
 
 
+def _create_personal_org(session: Session, username: str, owner_user_id: str) -> Org:
+    """F2：为个人主体注册者建**独立** org（一人一 org；无主体键）。
+
+    org 名＝「个人主体 · <username>」——username 全局唯一 ⇒ 撞 uq_orgs_name 只可能是
+    并发同名注册，统一 409（与 _get_or_create_enterprise_org 同口径，不自动改名）。
+
+    ``created_by_user_id`` 记录**本人自建**——这是「个人 org」与「企业 org」的唯一
+    可判别标记（企业 org 一律带 subject_key）：受邀加入他人企业 org 时，靠它把
+    「本人自建的空壳 org」与「已归属企业的账号」区分开（见 enterprise_service
+    的 accept_invitation 放行口径）。
+    """
+    org = Org(
+        org_type=ORG_TYPE_ENTERPRISE,
+        name=f"个人主体 · {username}",
+        subject_key=None,
+        created_by_user_id=owner_user_id,
+    )
+    session.add(org)
+    try:
+        session.flush()
+    except IntegrityError as error:
+        raise _error("org_name_conflict", "个人主体组织创建冲突，请更换用户名。", 409) from error
+    return org
+
+
 def _new_token(settings: Settings) -> tuple[str, str, datetime]:
     """一次性验证令牌：明文只在邮件里，库中只有 sha256 指纹。"""
     raw = secrets.token_urlsafe(32)
@@ -317,6 +344,8 @@ def register_account(
         data: dict[str, Any] = dict(result)
         data["registration_state"] = user.registration_state
     else:
+        # F2：个人主体入口一人一 org（独立租户边界），并显式标记为非平台身份。
+        # 顺序：先建用户（保留重名检查 ⇒ 重名仍返回 username_already_exists），再建 org 回填——同一事务。
         user = register_self_service_user(
             session,
             username=username,
@@ -327,11 +356,14 @@ def register_account(
             org_id=None,
             registration_state="pending_email",
         )
+        org = _create_personal_org(session, user.username, user.id)
+        user.org_id = org.id
+        user.is_platform_user = False
         data = {
             "user_id": user.id,
             "username": user.username,
             "email": normalized_email,
-            "org_id": None,
+            "org_id": org.id,
         }
 
     raw_token, digest, expires = _new_token(settings)

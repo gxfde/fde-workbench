@@ -32,8 +32,13 @@ from fde_api.orgs.models import INTERNAL_ORG_ID
 
 
 def is_platform_identity(user: User) -> bool:
-    """平台身份判定——``org_id IS NULL``（含 admin：平台能力恒真）。"""
-    return user.role == "admin" or user.org_id is None
+    """平台身份判定——admin 恒真；其余须**显式标记** ``is_platform_user`` 且 ``org_id IS NULL``。
+
+    F2（2026-12-02，Vault fde-146）：此前仅凭 ``org_id IS NULL`` 推断，自助注册用户
+    （org_id=NULL）因此自动成为跨 org 平台身份。存量行迁移回填 ``is_platform_user=true``
+    ⇒ 存量语义零变化；注册面自此分配独立 org 并置 false。
+    """
+    return user.role == "admin" or (user.is_platform_user and user.org_id is None)
 
 
 def org_scope_org_ids(user: User) -> list[str] | None:
@@ -45,8 +50,10 @@ def org_scope_org_ids(user: User) -> list[str] | None:
     if is_platform_identity(user):
         return None
     org_id = user.org_id
-    if org_id is None:  # 平台身份已在上一行判过；此分支只为类型收窄
-        return None
+    if org_id is None:
+        # F2 fail-closed：非平台身份却无 org（不该出现的脏状态）——**不得**回落「不限」，
+        # 只剩平台级行（org_id IS NULL）可见，由 project_org_scope_filter 的 OR 分支承载。
+        return []
     return [org_id, INTERNAL_ORG_ID]
 
 

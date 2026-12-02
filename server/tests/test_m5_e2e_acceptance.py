@@ -7,7 +7,7 @@
 2. 绑定账号启动 → admin 登记六项交付物完成（G6 口径允许的人工闸，非建号）
    → 企业确认 ⇒ 诊断完成（L3 形态）；
 3. 企业空间读面取 ``org_id``（M2 起统一注册面建号即建 org）；
-4. 邀请链：第二账号公开注册（平台身份 ``org_id=NULL``）→ 绑定账号发起邀请
+4. 邀请链：第二账号公开注册（**自带独立个人 org**，非平台身份）→ 绑定账号发起邀请
    （一次性令牌）→ 受邀人接受 ⇒ org 归属 + org 维度事件留痕
    （v1.1「成员变动可感知」最小承载）；
 5. 三档分流：非 admin 403 → admin+密码双闸判定留痕；
@@ -123,7 +123,11 @@ def test_m5_s1_e2e_from_registration_to_paid_option(
     )
     assert founder.status_code == 201, founder.get_data(as_text=True)
     founder_data = founder.json["data"]
-    assert founder_data["org_id"] is None  # 平台身份前置（接受邀请的安全闸门）
+    # F2（2026-12-02，Vault fde-146）：注册面改「一人一 org」——受邀人注册后自带一个
+    # **自建的个人 org**（非平台身份），不再是「org_id 为空」。接受邀请时由
+    # enterprise_service 的放行口径把本人自建的空壳 org 让位给受邀企业 org。
+    assert founder_data["org_id"]  # 自建个人 org
+    assert founder_data["org_id"] != org_id  # 与受邀企业 org 不同
     invitee = _authorized(client, settings, db_session, founder_data["user_id"])
 
     invited = ent.post(

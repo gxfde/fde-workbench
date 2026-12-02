@@ -2,9 +2,9 @@
  "route_count": 578,
  "blueprint_count": 59,
  "table_count": 173,
- "revision_count": 104,
+ "revision_count": 105,
  "heads": [
-  "f6e9c3a1d7b4"
+  "e3f1a2b4c6d8"
  ],
  "roots": [
   "ebb003a5c3a8"
@@ -702,6 +702,14 @@
     "improvement_proposals"
    ],
    "add_column_tables": []
+  },
+  "e3f1a2b4c6d8": {
+   "file": "e3f1a2b4c6d8_users_is_platform_user.py",
+   "down_revision": "f6e9c3a1d7b4",
+   "create_tables": [],
+   "add_column_tables": [
+    "users"
+   ]
   },
   "e5b8a1c9d3f7": {
    "file": "e5b8a1c9d3f7_ai_call_audits.py",

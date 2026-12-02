@@ -145,19 +145,19 @@ def _fill_sqlite_timestamps(
 
 def _leader() -> User:
     return User(
-        id="u-leader", username="leader@test", role="project_lead", password_hash="x", is_active=True
+        id="u-leader", username="leader@test", role="project_lead", password_hash="x", is_active=True, is_platform_user=True
     )
 
 
 def _member() -> User:
     return User(
-        id="u-bo", username="bo@test", role="fde_engineer", password_hash="x", is_active=True
+        id="u-bo", username="bo@test", role="fde_engineer", password_hash="x", is_active=True, is_platform_user=True
     )
 
 
 def _outsider() -> User:
     return User(
-        id="u-out", username="out@test", role="viewer", password_hash="x", is_active=True
+        id="u-out", username="out@test", role="viewer", password_hash="x", is_active=True, is_platform_user=True
     )
 
 

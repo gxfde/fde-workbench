@@ -343,7 +343,11 @@ def test_founder_self_activates_after_email_verification(
 
     user = _get_user(db_session, data["user_id"])
     assert user.role == "viewer"
-    assert user.org_id is None
+    from fde_api.orgs.isolation import is_platform_identity
+
+    assert user.org_id is not None, "F2：个人主体注册者分配独立 org（不再 org_id=NULL）"
+    assert user.is_platform_user is False
+    assert is_platform_identity(user) is False
     assert user.email == data["email"]
     assert user.email_verified_at is None
 
@@ -422,7 +426,10 @@ def test_deliverer_requires_review_after_verification(reg_client, reg_app, db_se
 
     user = _get_user(db_session, data["user_id"])
     assert user.role == "viewer", "审核通过前不授 fde_engineer（供给池审核授予）"
-    assert user.org_id is None
+    from fde_api.orgs.isolation import is_platform_identity
+
+    assert user.org_id is not None, "F2：个人主体注册者分配独立 org"
+    assert is_platform_identity(user) is False
     registration = _registration_by_user(db_session, user.id)
     assert registration.materials_json == materials
     assert registration.reviewed_at is None
@@ -439,10 +446,11 @@ def test_deliverer_requires_review_after_verification(reg_client, reg_app, db_se
     assert admin_probe.status_code == 403
 
 
-def test_partner_registration_stores_org_fields_not_org_row(
+def test_partner_registration_stores_org_fields_and_creates_personal_org(
     reg_client, reg_app, db_session
 ):
-    """区域服务商＝个人主体＋机构字段（OWNER 拍板 2026-11-11，不落 orgs 行）。"""
+    """区域服务商＝个人主体＋机构字段存注册行（OWNER 2026-11-11）；
+    F2（2026-12-02）修订：个人主体注册者另建**独立 org 行**（一人一 org，非平台身份）。"""
     before = db_session.scalar(select(func.count()).select_from(Org))
     response = _register(
         reg_client,
@@ -457,14 +465,15 @@ def test_partner_registration_stores_org_fields_not_org_row(
 
     user = _get_user(db_session, data["user_id"])
     assert user.role == "viewer"
-    assert user.org_id is None
+    assert user.org_id is not None, "F2：个人主体注册者分配独立 org"
+    assert user.is_platform_user is False
     registration = _registration_by_user(db_session, user.id)
     assert registration.materials_json == {
         "org_name": "区域服务商甲",
         "region_name": "华东",
     }
     after = db_session.scalar(select(func.count()).select_from(Org))
-    assert after == before, "partner 注册不得建 org 行"
+    assert after == before + 1, "F2：partner 注册恰建一个个人主体 org 行（机构字段仍只在注册行）"
 
 
 def test_enterprise_intake_rejected(reg_client):
