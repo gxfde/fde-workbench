@@ -107,4 +107,6 @@ NEW `docs/ecosystem-v1/m3/02-human-pilot-walkthrough-kit.md`＝人工首片试�
 
 **r64 便携版 asar 五证补录（2026-11-30，协调席转呈 P1 授权）**：对 `release/蔡工FDE-0.3.0-便携版-r64` 归档包重跑 r63 同款五证双验——①asar sha256＝`3216181cedb605e9585365a6de9193f3ce092b2495cfde8b894239bbc7562574`；②marker 正向＝「导师队列」4／「当前账号不是导师」1／「陪跑学员」3／「教学案例」3／`0.3.0-r64` 正向 1；③新包内 `0.3.0-r63` 反向零命中；④旧 r63 包对新串 `0.3.0-r64` 与「导师队列」反向均零命中（r63 归档包 sha256 与 CHANGELOG r63 节登记逐位一致＝两归档包均未动过）；⑤grep -a 与 python bytes.find 双证同值。CHANGELOG r64 节「随部署回执补录」自记就此销账（补录探针 `D:\test\_fde_tmp_scripts\r64_asar_five_evidence.py` 留档）。
 
+**注册漏斗两处体验缺口（2026-12-01，行动清单③④转落地，#617 squash `5bc83726` CI 八绿）**：③邮箱验证落地提示＝web 端 `/verify-email` 结果页方案（邮件链接是后端 `registration/service.py:387` 构造的路径契约，只有结果页接得住；`main.tsx` 桥接＋`VerifyEmailPage` 三态＋token 卫生三不各有单测钉）；④USCC 字符集预检＝照抄 `quota_service.py:45,68-80` 单一真身（校验位 mod-31 留后端），`commercial/uscc.ts` 共享实现闭合注册页＋企业空间两处。桌面全量 1297 passed＋typecheck 零错；零迁移零后端零契约变化。补录：CHANGELOG #617 节与本行随 12-03 洁癖收尾轮补齐（合并时遗漏，DoD 欠账自纠）。
+
 **COORDINATION**：并发会话（收口席）对本席 staged 快照完成核查＋钉换代收强（`DESKTOP_OPS_PANELS` 许可面闭集）并以同一 PR #590 合入，P1 四项拍板（M3 同轮开工批准／BLOCKED 清理／O-01 维持挂账／DIFF-09 维持待业务＋财务）随轮留痕（见「开工拍板与收口补录」节）。

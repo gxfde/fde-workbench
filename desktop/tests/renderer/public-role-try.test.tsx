@@ -31,7 +31,10 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
     expect(await screen.findByRole("heading", { name: "先体验再注册，3 分钟看懂怎么用" })).toBeVisible()
     expect(screen.getByText(/¥11,550/)).toBeVisible()
     expect(screen.getByRole("link", { name: "查看示范体检报告" })).toHaveAttribute("href", "#diagnostics/sample")
-    expect(screen.getByRole("link", { name: "打开傻瓜式痛点问卷" })).toHaveAttribute("href", "#diagnostics")
+    expect(screen.getByRole("link", { name: "打开傻瓜式痛点问卷" })).toHaveAttribute(
+      "href",
+      "https://diag.fde18.com/#diagnostics",
+    )
 
     // 卡片 4：本地确定性自填演练，零请求并引导跳创业者注册 Tab
     await user.click(screen.getByRole("button", { name: "生成需求摘要与切入建议" }))

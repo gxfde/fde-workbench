@@ -194,7 +194,14 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
               去到企业现场，照着大白话选择题勾选，填完表系统直接给出痛点清单与推荐切入场景，零技术压力。
             </p>
             <div className="form-actions">
-              <a className="secondary-button" href="#diagnostics">打开傻瓜式痛点问卷</a>
+              <a
+                className="secondary-button"
+                href="https://diag.fde18.com/#diagnostics"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                打开傻瓜式痛点问卷
+              </a>
             </div>
           </article>
 
