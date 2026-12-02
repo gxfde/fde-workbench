@@ -267,8 +267,5 @@ src/fde_api/workbench/models.py:name-defined: Name "..." is not defined
 src/fde_api/workbench/models.py:name-defined: Name "..." is not defined
 src/fde_api/workbench/models.py:name-defined: Name "..." is not defined
 tests/conftest.py:misc: The return type of a generator function should be "..." or one of its supertypes
-tests/mysql_lock_race.py:assignment: Incompatible types in assignment (expression has type "...", variable has type "...")
-tests/mysql_lock_race.py:attr-defined: "..." has no attribute "..."
-tests/mysql_lock_race.py:attr-defined: "..." has no attribute "..."
 tests/test_document_identity_qa.py:attr-defined: "..." has no attribute "..."
 tests/test_quote_first_order_concurrency.py:arg-type: Argument "..." to "..." has incompatible type "..."; expected "..."

@@ -316,9 +316,9 @@ def call_tool(session, *, user, claims, allowed, name, arguments):
                 "source": "untrusted_project_file", "text": content[offset:end], "offset": offset,
                 "next_offset": end if end < len(content) else None, "total_characters": len(content)}
     if name == "system_status":
-        from fde_api.health.routes import mysql_ping, redis_ping
+        from fde_api.health.routes import database_ping, redis_ping
         from fde_api.control.dsh_runtime import dsh_runtime
-        return {"database": "正常" if mysql_ping() else "异常", "queue": "正常" if redis_ping() else "异常",
+        return {"database": "正常" if database_ping() else "异常", "queue": "正常" if redis_ping() else "异常",
                 "ai_server_enabled": dsh_runtime.current.enabled, "runtime_version": dsh_runtime.current.runtime_version}
     if name == "help_fetch":
         from fde_api.control import help_bundle

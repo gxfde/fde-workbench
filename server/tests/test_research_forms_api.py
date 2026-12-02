@@ -11,7 +11,6 @@ from sqlalchemy.orm.attributes import flag_modified
 from fde_api.auth.models import User
 from fde_api.auth.passwords import hash_password
 from fde_api.auth.tokens import issue_access_token
-from fde_api.extensions import db
 from fde_api.research.models import (
     ProjectResearchAnswer,
     ProjectResearchForm,
@@ -33,12 +32,6 @@ from fde_api.workbench.models import (
     OperationEvent,
     Project,
     ProjectMember,
-)
-from mysql_lock_race import (
-    RaceDiagnostics,
-    open_mysql_observer_or_skip,
-    run_mysql_lock_race,
-    tracked_mysql_state,
 )
 
 
@@ -265,74 +258,6 @@ def test_patch_rejects_an_extreme_decimal_answer_with_a_bounded_422(form_context
     # previous 0.5s constant went red three runs in a row (local pre-commit
     # full suite stayed green throughout).
     assert monotonic() - started < 1.5
-
-
-@pytest.mark.mysql_observer
-def test_concurrent_form_patches_allow_one_current_revision_version(
-    app, form_context, db_session
-):
-    """The loser must wait on the winner's project row and never overwrite it."""
-    context = form_context
-    before = context["revision"].version
-    answer_details = ("winner candidate one", "winner candidate two")
-    diagnostics = RaceDiagnostics()
-
-    with app.app_context():
-        with open_mysql_observer_or_skip(db.engine) as observer:
-            race = run_mysql_lock_race(
-                observer=observer,
-                settings_payload=app.config["SETTINGS"].model_dump(mode="json"),
-                request_url=_url(context),
-                request_headers=dict(context["engineer"].headers),
-                request_payloads=tuple(
-                    {
-                        "version": before,
-                        "answers": {"mode": "yes", "detail": detail},
-                    }
-                    for detail in answer_details
-                ),
-                request_method="PATCH",
-                lock_target="form_project",
-                diagnostics=diagnostics,
-            )
-            state = tracked_mysql_state(observer, diagnostics.tracked_connection_ids)
-
-    evidence = race.lock_wait_evidence
-    assert evidence["requesting_connection_id"] == race.lock_connection_ids["second"]
-    assert evidence["blocking_connection_id"] == race.lock_connection_ids["first"]
-    assert evidence["requesting_transaction_id"] is not None
-    assert evidence["blocking_transaction_id"] is not None
-    assert evidence["requesting_transaction_id"] != evidence["blocking_transaction_id"]
-    assert evidence["object_schema"] == "fde_workbench_test"
-    assert evidence["object_name"] == "projects"
-    assert evidence["requesting_lock_status"] == "WAITING"
-    assert evidence["blocking_lock_status"] == "GRANTED"
-
-    assert sorted(status for status, _payload in race.responses) == [200, 409]
-    loser_payload = next(payload for status, payload in race.responses if status == 409)
-    assert loser_payload["error"]["code"] == "stale_version"
-    winner_index = next(
-        index for index, (status, _payload) in enumerate(race.responses) if status == 200
-    )
-
-    db_session.expire_all()
-    revision = db_session.get(ProjectResearchFormRevision, context["revision"].id)
-    assert revision.version == before + 1
-    assert {answer.field_key: answer.value_json for answer in revision.answers} == {
-        "mode": "yes",
-        "detail": answer_details[winner_index],
-    }
-    events = db_session.scalars(
-        select(OperationEvent).where(
-            OperationEvent.project_id == context["project"].id,
-            OperationEvent.target_type == "project_research_form",
-            OperationEvent.target_id == context["form"].id,
-            OperationEvent.event_type == "project_research_form_patched",
-        )
-    ).all()
-    assert len(events) == 1
-    assert state.active_transactions == ()
-    assert state.lock_wait_count == 0
 
 
 def test_confirmed_form_becomes_editable_on_write_without_mutating_history(form_context, db_session):

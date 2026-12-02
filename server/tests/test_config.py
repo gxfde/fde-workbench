@@ -19,7 +19,7 @@ def test_shared_environment_template_ignores_desktop_only_keys(
         "\n".join(
             [
                 "FDE_ENV=development",
-                "FDE_DATABASE_URL=mysql+pymysql://local:test@127.0.0.1/fde_workbench",
+                "FDE_DATABASE_URL=postgresql+psycopg://local:test@127.0.0.1/fde_workbench",
                 "FDE_REDIS_URL=redis://127.0.0.1:6379/2",
                 "FDE_JWT_SECRET=local-secret-with-at-least-thirty-two-characters",
                 "FDE_DESKTOP_API_URL=http://127.0.0.1:8010",

@@ -5,7 +5,6 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-import mysql_lock_race
 from fde_api.auth.models import User
 from fde_api.auth.passwords import hash_password
 from fde_api.auth.tokens import issue_access_token
@@ -14,13 +13,6 @@ from fde_api.research.models import ProjectResearchSubject
 from fde_api.research import subject_service
 from fde_api.workbench.models import IndustryTemplate, IndustryTemplateVersion, OperationEvent, ProjectMember
 from fde_api.workbench.seed import GENERIC_TEMPLATE_KEY, seed_workbench
-from mysql_lock_race import (
-    MysqlLockRaceTimeout,
-    RaceDiagnostics,
-    open_mysql_observer_or_skip,
-    run_mysql_lock_race,
-    tracked_mysql_state,
-)
 from conftest import INITIAL_PASSWORD
 
 
@@ -920,142 +912,3 @@ def test_subject_link_event_failure_rolls_back_source_version_and_edge(
     _assert_error(failed, 503, "research_subject_mutation_failed")
     assert retry.status_code == 201
     assert retry.json["data"]["source_version"] == 2
-
-
-def _mysql_lock_race_kwargs(app, admin_client, project, url):
-    return {
-        "settings_payload": app.config["SETTINGS"].model_dump(mode="json"),
-        "request_url": url,
-        "request_headers": dict(admin_client.headers),
-        "request_payloads": (
-            _subject_payload(
-                "role", subject_key="concurrent_role_first", version=project["version"]
-            ),
-            _subject_payload(
-                "role", subject_key="concurrent_role_second", version=project["version"]
-            ),
-        ),
-    }
-
-
-def _flatten_exceptions(error: BaseException):
-    if isinstance(error, BaseExceptionGroup):
-        return [nested for item in error.exceptions for nested in _flatten_exceptions(item)]
-    return [error]
-
-
-@pytest.mark.mysql_observer
-def test_concurrent_subject_creates_allow_one_current_project_version(
-    app, admin_client, published_template, leader_client
-):
-    """The loser must be observed waiting on the winner's real MySQL project-row lock."""
-    project = _create_project(admin_client, published_template, leader_client.user)
-    url = f"/api/v1/projects/{project['id']}/research/subjects"
-
-    with app.app_context():
-        with open_mysql_observer_or_skip(db.engine) as observer:
-            race = run_mysql_lock_race(
-                observer=observer,
-                **_mysql_lock_race_kwargs(app, admin_client, project, url),
-            )
-
-    evidence = race.lock_wait_evidence
-    assert evidence["requesting_connection_id"] == race.lock_connection_ids["second"]
-    assert evidence["blocking_connection_id"] == race.lock_connection_ids["first"]
-    assert evidence["requesting_transaction_id"] is not None
-    assert evidence["blocking_transaction_id"] is not None
-    assert evidence["requesting_transaction_id"] != evidence["blocking_transaction_id"]
-    assert evidence["object_schema"] == "fde_workbench_test"
-    assert evidence["object_name"] == "projects"
-    assert evidence["requesting_lock_status"] == "WAITING"
-    assert evidence["blocking_lock_status"] == "GRANTED"
-
-    statuses = sorted(status for status, _payload in race.responses)
-    failed_payload = next(payload for status, payload in race.responses if status == 409)
-    detail = admin_client.get(f"/api/v1/projects/{project['id']}")
-    subjects = admin_client.get(url).json["data"]["items"]
-    roles = [subject for subject in subjects if subject["subject_type"] == "role"]
-
-    assert statuses == [201, 409]
-    assert failed_payload["error"]["code"] == "stale_version"
-    assert detail.json["data"]["version"] == project["version"] + 1
-    assert len(roles) == 1
-    assert [role["tracking_code"] for role in roles] == ["JOB-0001"]
-
-
-@pytest.mark.mysql_observer
-def test_kill_query_error_still_runs_connection_cleanup_and_joins_child(
-    app,
-    admin_client,
-    published_template,
-    leader_client,
-    monkeypatch,
-):
-    """A failed KILL QUERY must not skip stronger cleanup or leave a child behind."""
-    project = _create_project(admin_client, published_template, leader_client.user)
-    url = f"/api/v1/projects/{project['id']}/research/subjects"
-    diagnostics = RaceDiagnostics()
-    kill_kinds = []
-    real_kill = mysql_lock_race._kill_exact_lock_connections
-
-    def fail_query_only(observer, connection_ids, kind):
-        kill_kinds.append(kind)
-        if kind == "QUERY":
-            raise RuntimeError("injected KILL QUERY failure")
-        return real_kill(observer, connection_ids, kind)
-
-    monkeypatch.setattr(mysql_lock_race, "_kill_exact_lock_connections", fail_query_only)
-
-    with app.app_context():
-        with open_mysql_observer_or_skip(db.engine) as observer:
-            with pytest.raises(BaseExceptionGroup) as raised:
-                run_mysql_lock_race(
-                    observer=observer,
-                    diagnostics=diagnostics,
-                    process_timeout=0.2,
-                    force_child_hang=True,
-                    **_mysql_lock_race_kwargs(app, admin_client, project, url),
-                )
-            state = tracked_mysql_state(observer, diagnostics.tracked_connection_ids)
-
-    flattened = _flatten_exceptions(raised.value)
-    assert any(isinstance(error, MysqlLockRaceTimeout) for error in flattened)
-    assert any("injected KILL QUERY failure" in str(error) for error in flattened)
-    assert kill_kinds == ["QUERY", "CONNECTION"]
-    assert diagnostics.kill_commands == [
-        ("CONNECTION", connection_id)
-        for connection_id in sorted(diagnostics.tracked_connection_ids)
-    ]
-    assert diagnostics.child_exitcode is not None
-    assert diagnostics.hard_terminated is True
-    assert state.active_transactions == ()
-    assert state.lock_wait_count == 0
-    assert admin_client.get(f"/api/v1/projects/{project['id']}").status_code == 200
-
-
-@pytest.mark.mysql_observer
-def test_scenario_timeout_clears_tracked_mysql_state_before_fixture_continues(
-    app, admin_client, published_template, leader_client
-):
-    """A wedged child must be hard-stopped before later fixture database work begins."""
-    project = _create_project(admin_client, published_template, leader_client.user)
-    url = f"/api/v1/projects/{project['id']}/research/subjects"
-    diagnostics = RaceDiagnostics()
-
-    with app.app_context():
-        with open_mysql_observer_or_skip(db.engine) as observer:
-            with pytest.raises(MysqlLockRaceTimeout):
-                run_mysql_lock_race(
-                    observer=observer,
-                    diagnostics=diagnostics,
-                    process_timeout=0.2,
-                    force_child_hang=True,
-                    **_mysql_lock_race_kwargs(app, admin_client, project, url),
-                )
-            state = tracked_mysql_state(observer, diagnostics.tracked_connection_ids)
-
-    assert diagnostics.child_exitcode is not None
-    assert diagnostics.hard_terminated is True
-    assert state.active_transactions == ()
-    assert state.lock_wait_count == 0
-    assert admin_client.get(f"/api/v1/projects/{project['id']}").status_code == 200

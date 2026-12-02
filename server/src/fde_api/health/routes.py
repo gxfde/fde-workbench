@@ -7,7 +7,7 @@ from fde_api.extensions import db, redis_client
 health_blueprint = Blueprint("health", __name__, url_prefix="/api/v1/health")
 
 
-def mysql_ping() -> bool:
+def database_ping() -> bool:
     try:
         return db.ping()
     except Exception:
@@ -28,9 +28,10 @@ def live():
 
 @health_blueprint.get("/ready")
 def ready():
-    # v0.2 (PG 迁移): 函数名保留 mysql_ping 以免大范围改动，
-    # 但实现已是方言无关的 db.ping()，文案同步改为「数据库」。
-    db_status = "ok" if mysql_ping() else "unavailable"
+    # v0.2 (PG 迁移)：实现已是方言无关的 db.ping()，文案同步改为「数据库」。
+    # v0.3 (2026-12-02, F5b)：函数名由 mysql_ping 正名为 database_ping——
+    # 本仓自 v0.2 起已是 PG-only，MySQL 命名属历史遗留，继续保留会误导读者。
+    db_status = "ok" if database_ping() else "unavailable"
     redis_status = "ok" if redis_ping() else "degraded"
     data = {"database": db_status, "redis": redis_status}
 

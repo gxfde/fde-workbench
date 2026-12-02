@@ -2,7 +2,7 @@ from hashlib import sha256
 
 from flask import Flask, current_app, request
 from redis import Redis
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -16,8 +16,6 @@ class Database:
             settings.database_url,
             pool_pre_ping=True,
         )
-        if engine.dialect.name == "mysql":
-            event.listen(engine, "connect", self._set_mysql_utc_timezone)
         app.extensions["fde_api_db"] = engine
         app.extensions["fde_api_session_factory"] = sessionmaker(
             bind=engine,
@@ -33,14 +31,6 @@ class Database:
             "fde_api_session_factory"
         ]
         return session_factory()
-
-    @staticmethod
-    def _set_mysql_utc_timezone(dbapi_connection, _) -> None:
-        cursor = dbapi_connection.cursor()
-        try:
-            cursor.execute("SET time_zone = '+00:00'")
-        finally:
-            cursor.close()
 
     def ping(self) -> bool:
         with self.engine.connect() as connection:

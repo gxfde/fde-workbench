@@ -4,7 +4,6 @@ from typing import Any
 
 from sqlalchemy import CheckConstraint, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.dialects.mysql import MEDIUMTEXT
 
 from fde_api.workbench.models import Base, TimestampMixin, VersionedMixin, new_uuid
 
@@ -25,7 +24,7 @@ class ProjectSolution(Base, TimestampMixin, VersionedMixin):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
-    design_markdown: Mapped[str] = mapped_column(Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=False, default="")
+    design_markdown: Mapped[str] = mapped_column(Text(), nullable=False, default="")
     deliverables: Mapped[str] = mapped_column(Text, nullable=False, default="")
     acceptance_criteria: Mapped[str] = mapped_column(Text, nullable=False, default="")
     data_systems: Mapped[str] = mapped_column(Text, nullable=False, default="")
