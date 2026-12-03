@@ -55,4 +55,4 @@ compose healthcheck 命令 `python -m fde_api.health.heartbeat <name>` 在心跳
 
 **根治（PR 见 CHANGELOG「跨栈 Redis 服务别名根治」节）**：`compose.yaml` 三处 `FDE_REDIS_URL` 改为 `redis://${COMPOSE_PROJECT_NAME}-redis-1:6379/0`（R1-A「别名唯一化＋`FDE_REDIS_URL` 同步」的无配置形态——容器名 `<项目名>-redis-1` 全网唯一，diag 栈不必动叠加文件）；`scripts/deploy/takeover_check.py --live` 新增第 6 查「Redis 主机名歧义探针」，把 §4 验收①「两栈各自 redis 内心跳键归位」机械化为部署前闸；同轮顺带修补「关键键被注释即算在位」的假通过。
 
-**验收（合并并重建两栈 api/worker/scheduler 后）**：①两栈各自 Redis 内 `fde:health:worker`＋`fde:health:scheduler` 同时在位、对方栈无本栈键；②各栈 Redis 的 `client list` 只见本栈容器；③`takeover_check.py --live --project fde-workbench-demo`／`--project fde-diag` 第 6 查均 OK；④活体三验照旧。远端重建待单独授权择窗执行。
+**验收（合并并重建两栈 api/worker/scheduler 后）**：①两栈各自 Redis 内 `fde:health:worker`＋`fde:health:scheduler` 同时在位、对方栈无本栈键；②各栈 Redis 的 `client list` 只见本栈容器；③`takeover_check.py --live --project fde-workbench-demo`／`--project fde-diag` 第 6 查均 OK；④活体三验照旧。**已执行（2026-12-03 蔡工授权当日）**：两栈外科改 `FDE_REDIS_URL`＋`force-recreate api worker scheduler`（redis/镜像未动），验收①②③④全过——双键归位、`client list` 只见本栈容器、第 6 查两栈 OK、公网 ready 200；部署记录见 CHANGELOG「跨栈 Redis 服务别名根治」节部署须知。
