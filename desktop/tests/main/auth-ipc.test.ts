@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest"
 import type { IpcMain, IpcMainInvokeEvent } from "electron"
 
 import {
+  ALLOWED_PRODUCTION_API_HOSTS,
+  DEFAULT_PRODUCTION_API_URL,
   isAllowedRendererUrl,
   resolveApiBaseUrl,
+  resolveEffectiveApiBaseUrl,
 } from "../../src/main/config"
 import { IPC_CHANNELS } from "../../src/shared/contracts"
 import {
@@ -134,6 +137,58 @@ describe("desktop API URL", () => {
         allowPackagedLocalApi: true,
       }),
     ).toThrow("HTTPS")
+  })
+
+  it("enforces packaged HTTPS host allowlist and ignores FDE_DESKTOP_API_URL override when packaged", () => {
+    expect(DEFAULT_PRODUCTION_API_URL).toBe("https://app.fde18.com")
+    expect(ALLOWED_PRODUCTION_API_HOSTS).toContain("app.fde18.com")
+
+    expect(
+      resolveEffectiveApiBaseUrl({
+        isPackaged: true,
+        runtimeApiUrl: undefined,
+        packagedApiUrl: "https://app.fde18.com",
+      }),
+    ).toBe("https://app.fde18.com")
+
+    // 打包态即使注入 FDE_DESKTOP_API_URL，也必须忽略，维持包内地址
+    expect(
+      resolveEffectiveApiBaseUrl({
+        isPackaged: true,
+        runtimeApiUrl: "https://evil.example.test",
+        packagedApiUrl: "https://app.fde18.com",
+      }),
+    ).toBe("https://app.fde18.com")
+
+    // 未配置显式 allowPackagedLocalApi 开关时，打包态本地 http 被拒
+    expect(() =>
+      resolveEffectiveApiBaseUrl({
+        isPackaged: true,
+        runtimeApiUrl: undefined,
+        packagedApiUrl: "http://127.0.0.1:8010",
+      }),
+    ).toThrow("HTTPS")
+
+    // 非白名单 https 主机在打包态直接启动失败
+    expect(() =>
+      resolveApiBaseUrl("https://evil.example.test", { isPackaged: true }),
+    ).toThrow("allowlist")
+
+    // 非打包开发态仍允许通过 FDE_DESKTOP_API_URL 指向本地或测试域
+    expect(
+      resolveEffectiveApiBaseUrl({
+        isPackaged: false,
+        runtimeApiUrl: "https://staging.example.test",
+        packagedApiUrl: "https://app.fde18.com",
+      }),
+    ).toBe("https://staging.example.test")
+    expect(
+      resolveEffectiveApiBaseUrl({
+        isPackaged: false,
+        runtimeApiUrl: "http://127.0.0.1:43127",
+        packagedApiUrl: "https://app.fde18.com",
+      }),
+    ).toBe("http://127.0.0.1:43127")
   })
 })
 

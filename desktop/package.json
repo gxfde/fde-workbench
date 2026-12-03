@@ -51,7 +51,7 @@
       "mirror": "https://npmmirror.com/mirrors/electron/"
     },
     "extraMetadata": {
-      "fdeApiUrl": "http://127.0.0.1:8010"
+      "fdeApiUrl": "https://app.fde18.com"
     },
     "mac": {
       "category": "public.app-category.business",

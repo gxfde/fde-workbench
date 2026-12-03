@@ -258,7 +258,7 @@ python scripts/deploy/release_preflight.py --tree <仓库根> --expected-commit 
 - compose 的 api 服务已用 Gunicorn（2 worker）承载并绑定 `127.0.0.1:8010`；远程访问须经 HTTPS 反向代理，不要将 Flask 开发服务器用于生产。
 - PostgreSQL、Redis、OSS 使用独立最小权限账号；Redis 不发布宿主端口（compose 默认不发布）。
 - 本地文件存储目录（容器卷 `fde_storage`）、数据库和管理员配置密文必须一起备份。
-- 桌面安装包默认连接 `http://127.0.0.1:8010`。远程部署时，在打包前修改 `desktop/package.json` 的 `build.extraMetadata.fdeApiUrl` 为受信任的 HTTPS 地址。**启用 OSS 直连存储（`storage_backend=oss`）时，打包前再补 `build.extraMetadata.fdeOssHost`（OSS 主机，可带或不带 `https://`）——它经构建注入进打包态 CSP 的 `connect-src`（CR-057），漏配则文件二进制面（renderer 直连 signed URL 的上传/下载/预览）被 CSP 静默阻断（半坏隐蔽态）**。形态×存储对齐表：本地回环+local（缺省，零变化）／远程 HTTPS API+local（signed URL 经服务端同源或反代下发）／远程 HTTPS API+OSS（须补 `fdeOssHost`）。`fdeOssHost` 缺省省略＝本地形态零行为变化。
+- 桌面安装包默认连接 `https://app.fde18.com`（2026-12-04 H-04 起；此前为 `http://127.0.0.1:8010` 明文回环）。打包态**只认包内** `desktop/package.json` 的 `build.extraMetadata.fdeApiUrl`（忽略运行时 `FDE_DESKTOP_API_URL`），且主机须在 `desktop/src/main/config.ts` 的 `ALLOWED_PRODUCTION_API_HOSTS` 白名单内，否则启动即失败；换域时两处同改。要打**连本机回环**的测试/离线便携包，须显式加 `build.extraMetadata.fdeAllowPackagedLocalApi: true`（缺省关）。**启用 OSS 直连存储（`storage_backend=oss`）时，打包前再补 `build.extraMetadata.fdeOssHost`（OSS 主机，可带或不带 `https://`）——它经构建注入进打包态 CSP 的 `connect-src`（CR-057），漏配则文件二进制面（renderer 直连 signed URL 的上传/下载/预览）被 CSP 静默阻断（半坏隐蔽态）**。形态×存储对齐表：远程 HTTPS API+local（缺省）／远程 HTTPS API+OSS（须补 `fdeOssHost`）／本地回环+local（须显式开 `fdeAllowPackagedLocalApi`）。`fdeOssHost` 缺省省略＝零行为变化。
 - 当前版本没有内置更新中心；版本升级由部署者通过代码发布、数据库迁移和重新打包完成。
 - **换树接管部署前先跑接管检查器**（教训⑩机械闸化；2026-11-12 一日内三发 env 键静默丢失事故家族的闸）：`python scripts/deploy/takeover_check.py --tree <部署树根> --live`——核对根 `.env` 是否含 compose 全部插值变量、`server/.env` 是否含关键键（`FDE_JWT_SECRET`／AI 端点三键／⑦ 出站闸两键＋训练场模型槽位），并对照 `server/.env.example` 差集告警（只读键名，永不打印键值）；`--live` 另验活体 api 容器 migrations 挂载源在场（**僵尸挂载**——部署树已删时 `alembic current` 必炸而健康端点照绿的隐蔽态）与容器 env 关键键。任何 FAIL 先补齐再 `up -d`。
 - **多套 compose 栈共处同一 Docker 网络**（如 `app` 栈与 `diag` 轻部署栈都挂 `automation_qiflow-net`）：两套栈的 redis 服务别名同为 `redis`，`FDE_REDIS_URL` 若写 `redis://redis:6379/0`，Docker DNS 会轮询解析到**对方栈的 Redis**——心跳键落错栈（健康探针互相误报、真卡死被对方心跳掩盖）、后台队列互抢后因本库查无而丢弃、限流桶分裂（2026-11-14 本机、2026-12-03 远端两度实发）。compose.yaml 现用「本栈项目名」前缀的容器名 `<项目名>-redis-1`（`COMPOSE_PROJECT_NAME` 插值，零配置；叠加文件不要改回服务别名）。接管检查器 `--live` 的 Redis 主机名歧义探针会在主机名解析到非本栈 Redis 时 FAIL（**跑探针须带 `--project <本项目名>`**——探针按 `<项目名>-redis-1` 归属判定，缺省项目名与栈不符时只能降 WARN 放行接管）；重建后复验：`docker exec <本栈 redis 容器> redis-cli --scan --pattern 'fde:health:*'` 应同时含 `worker` 与 `scheduler`，且对方栈 Redis 里不再出现本栈写入的键。
@@ -344,7 +344,7 @@ macOS Apple Silicon（arm64）DMG：
 npm run package:mac
 ```
 
-桌面产物只包含客户端；使用前仍需按「快速搭建」部署后端。默认 API 地址 `http://127.0.0.1:8010`，连远程后端时在打包前修改 `desktop/package.json` 的 `build.extraMetadata.fdeApiUrl`。
+桌面产物只包含客户端；使用前仍需按「快速搭建」部署后端。默认 API 地址 `https://app.fde18.com`（2026-12-04 H-04 起；打包态只认包内 `build.extraMetadata.fdeApiUrl` 且主机须在白名单内），换域时在打包前改 `desktop/package.json` 的 `build.extraMetadata.fdeApiUrl` 与 `desktop/src/main/config.ts` 的 `ALLOWED_PRODUCTION_API_HOSTS`。
 
 `package:mac` 使用本地临时签名，**不是**已签名公证的正式 macOS 发行流程。Windows 构建脚本能生成安装包，但构建或安装成功不等于发行验收；公开分发前应完成代码签名，并在真实 Windows 环境验证安装、启动、登录及主要功能。**未签名安装包不能当作已验收发行版发布或宣传。**本仓库不包含签名证书、公证凭据或历史安装包。
 

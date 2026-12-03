@@ -2,10 +2,17 @@ import { isAbsolute, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const DEVELOPMENT_API_URL = "http://127.0.0.1:8010"
+// H-04（三仓审计 R1）：正式打包态默认直连官方域；白名单收敛可信任 https 主机，
+// 防止陌生 https 域名接收口令与 Bearer 凭据。
+export const DEFAULT_PRODUCTION_API_URL = "https://app.fde18.com"
+export const ALLOWED_PRODUCTION_API_HOSTS: readonly string[] = [
+  "app.fde18.com",
+]
 
 export interface ApiUrlEnvironment {
   isPackaged: boolean
   allowPackagedLocalApi?: boolean
+  allowedHosts?: readonly string[]
 }
 
 export interface RendererUrlEnvironment {
@@ -42,6 +49,16 @@ export function resolveApiBaseUrl(
 
   const normalized = url.origin
   if (url.protocol === "https:") {
+    if (environment.isPackaged) {
+      const allowedHosts = (environment.allowedHosts ?? ALLOWED_PRODUCTION_API_HOSTS).map(
+        (host) => host.toLowerCase(),
+      )
+      if (!allowedHosts.includes(url.hostname.toLowerCase())) {
+        throw new Error(
+          `FDE_DESKTOP_API_URL host "${url.hostname}" is not in the allowed production API host allowlist.`,
+        )
+      }
+    }
     return normalized
   }
 
@@ -61,6 +78,27 @@ export function resolveApiBaseUrl(
   throw new Error(
     "FDE_DESKTOP_API_URL must use HTTPS (except an explicitly enabled exact local API URL).",
   )
+}
+
+export interface PackagedApiResolutionInput {
+  isPackaged: boolean
+  runtimeApiUrl: string | undefined
+  packagedApiUrl: string | undefined
+  allowPackagedLocalApi?: boolean
+  allowedHosts?: readonly string[]
+}
+
+export function resolveEffectiveApiBaseUrl(input: PackagedApiResolutionInput): string {
+  // H-04（三仓审计 R1）：打包态忽略外部注入的 FDE_DESKTOP_API_URL，防止运行时劫持；
+  // 仅非打包开发态允许使用 runtimeApiUrl 覆盖。
+  const configuredUrl = input.isPackaged
+    ? input.packagedApiUrl
+    : (input.runtimeApiUrl ?? input.packagedApiUrl)
+  return resolveApiBaseUrl(configuredUrl, {
+    isPackaged: input.isPackaged,
+    allowPackagedLocalApi: input.isPackaged && input.allowPackagedLocalApi === true,
+    allowedHosts: input.allowedHosts,
+  })
 }
 
 export function isAllowedRendererUrl(

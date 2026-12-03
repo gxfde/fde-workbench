@@ -55,7 +55,11 @@ test("defines a reproducible ARM64 DMG package contract", () => {
   ])
   assert.equal(
     desktopPackage.build.extraMetadata.fdeApiUrl,
-    "http://127.0.0.1:8010",
+    "https://app.fde18.com",
+  )
+  assert.notEqual(
+    desktopPackage.build.extraMetadata.fdeAllowPackagedLocalApi,
+    true,
   )
   const rendererHtml = readFileSync(
     new URL("desktop/src/renderer/index.html", appRoot),

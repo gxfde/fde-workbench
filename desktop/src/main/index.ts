@@ -27,9 +27,8 @@ import { createBridgeCaptureHandler, registerBridgeIpc } from "./bridge-capture"
 import { executeDesktopLcsc } from './lcsc-runner'
 import { buildCloseGuardDialogSpec, shouldDeferWindowClose } from "./close-guard"
 import {
-  DEVELOPMENT_API_URL,
   isAllowedRendererUrl,
-  resolveApiBaseUrl,
+  resolveEffectiveApiBaseUrl,
 } from "./config"
 
 const rendererRoot = resolve(__dirname, "../renderer")
@@ -51,17 +50,25 @@ function allowsLcscUrl(candidate: string): boolean {
   } catch { return false }
 }
 
-function readPackagedApiUrl(): string | undefined {
+function readPackagedApiMetadata(): {
+  apiUrl: string | undefined
+  allowPackagedLocalApi: boolean
+} {
   if (!app.isPackaged) {
-    return undefined
+    return { apiUrl: undefined, allowPackagedLocalApi: false }
   }
   try {
     const metadata = JSON.parse(
       readFileSync(join(app.getAppPath(), "package.json"), "utf8"),
-    ) as { fdeApiUrl?: unknown }
-    return typeof metadata.fdeApiUrl === "string" ? metadata.fdeApiUrl : undefined
+    ) as { fdeApiUrl?: unknown; fdeAllowPackagedLocalApi?: unknown }
+    return {
+      apiUrl: typeof metadata.fdeApiUrl === "string" ? metadata.fdeApiUrl : undefined,
+      // H-04（三仓审计 R1）：打包态默认禁用本地回环明文 API；仅显式构建开关
+      // `fdeAllowPackagedLocalApi: true`（测试/本地离线便携构建专用）才放行。
+      allowPackagedLocalApi: metadata.fdeAllowPackagedLocalApi === true,
+    }
   } catch {
-    return undefined
+    return { apiUrl: undefined, allowPackagedLocalApi: false }
   }
 }
 
@@ -165,14 +172,12 @@ async function start(): Promise<void> {
   )
   session.defaultSession.setPermissionCheckHandler(() => false)
 
-  const packagedApiUrl = readPackagedApiUrl()
-  const runtimeApiUrl = process.env.FDE_DESKTOP_API_URL
-  const apiBaseUrl = resolveApiBaseUrl(runtimeApiUrl ?? packagedApiUrl, {
+  const packagedMetadata = readPackagedApiMetadata()
+  const apiBaseUrl = resolveEffectiveApiBaseUrl({
     isPackaged: app.isPackaged,
-    allowPackagedLocalApi:
-      app.isPackaged &&
-      runtimeApiUrl === undefined &&
-      packagedApiUrl === DEVELOPMENT_API_URL,
+    runtimeApiUrl: process.env.FDE_DESKTOP_API_URL,
+    packagedApiUrl: packagedMetadata.apiUrl,
+    allowPackagedLocalApi: packagedMetadata.allowPackagedLocalApi,
   })
   const store = createAuthStore({
     safeStorage,
