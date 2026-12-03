@@ -248,10 +248,24 @@ def serialize_rule(row: CommercialOpportunityRule) -> dict[str, Any]:
 # ══════════════════════════════════════════════════════════════════════════
 
 
-def _load(session: Session, opportunity_id: object) -> CommercialOpportunity:
+def _load(
+    session: Session, opportunity_id: object, *, for_update: bool = False
+) -> CommercialOpportunity:
+    """加载商机行；**写路径一律 `for_update=True`**（M-5.1，三仓审计 R1）。
+
+    此前写原语的「读-判-写」窗口无行锁——并发双确认双双读到旧态后覆盖写入，
+    击穿 409 `attribution_already_confirmed`（后者覆盖 owner）。加行锁后第二
+    事务在 `_load` 处等待，首事务提交后经 `populate_existing` 重读到已确认态
+    ⇒ 409。读路径（get_opportunity）不带锁，语义零变化。
+    """
     if not isinstance(opportunity_id, str) or not opportunity_id:
         raise _error("invalid_request", "opportunity_id 必填。")
-    row = session.get(CommercialOpportunity, opportunity_id)
+    row = session.get(
+        CommercialOpportunity,
+        opportunity_id,
+        with_for_update=for_update,
+        populate_existing=for_update,
+    )
     if row is None:
         raise _error("opportunity_not_found", "商机不存在。", 404)
     return row
@@ -823,7 +837,7 @@ def confirm_enterprise_demand(
     """
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.status != "submitted":
         raise _error(
             "invalid_opportunity_state",
@@ -873,7 +887,7 @@ def confirm_attribution(
     """
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.attribution_owner_user_id is not None:
         raise _error(
             "attribution_already_confirmed",
@@ -934,7 +948,7 @@ def reassign_attribution(
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
     require_rule_configured(session, "attribution_criteria")
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.attribution_owner_user_id is None:
         raise _error(
             "attribution_not_confirmed", "该商机尚未确认归属，无可改派对象。", 409
@@ -984,7 +998,7 @@ def set_protection(
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
     rule = require_rule_configured(session, "protection_period_days")
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.attribution_owner_user_id is None:
         raise _error(
             "attribution_not_confirmed", "未确认归属的商机不可设定保护期。", 409
@@ -1033,7 +1047,7 @@ def renew_protection(
     _confirm_password(session, actor, confirm_password)
     require_rule_configured(session, "renewal_conditions")
     period = require_rule_configured(session, "protection_period_days")
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.protection_status not in ("active", "expired"):
         raise _error(
             "invalid_protection_state",
@@ -1086,7 +1100,7 @@ def assign_presales(
     """
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     _reject_when_disputed(row)
     if row.status != "attribution_confirmed":
         raise _error(
@@ -1137,7 +1151,7 @@ def record_match(
     """
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     _reject_when_disputed(row)
     if row.status != "presales":
         raise _error(
@@ -1189,7 +1203,7 @@ def record_customer_choice(
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
     require_rule_configured(session, "customer_choice")
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.status not in ("presales", "matched"):
         raise _error(
             "invalid_opportunity_state",
@@ -1232,7 +1246,7 @@ def record_settlement(
     """
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     _reject_when_disputed(row)
     if row.status != "matched":
         raise _error(
@@ -1314,7 +1328,7 @@ def mark_disputed(
     _require_admin(actor)
     _confirm_password(session, actor, confirm_password)
     require_rule_configured(session, "dispute_handling")
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if row.status in ("withdrawn", "settled"):
         raise _error(
             "invalid_opportunity_state",
@@ -1352,7 +1366,7 @@ def withdraw_opportunity(
 
     撤回**不动归属**（已确认归属的商机撤回后归属事实仍在库内，便于审计）。
     """
-    row = _load(session, opportunity_id)
+    row = _load(session, opportunity_id, for_update=True)  # M-5.1：写路径行锁
     if actor.role != ROLE_ADMIN and row.reported_by_user_id != actor.id:
         raise _error("opportunity_forbidden", "只有报备人本人可撤回商机。", 403)
     if row.status == "withdrawn":
