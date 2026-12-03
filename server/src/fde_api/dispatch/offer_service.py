@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from fde_api.auth.models import User
 from fde_api.dispatch.cities import claim_gate_status
+from fde_api.dispatch.access import is_dispatch_platform_operator
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.dispatch.models import (
     DeliveryPackage,
@@ -79,9 +80,9 @@ def create_assign_offers(
 ) -> list[DispatchOffer]:
     """assign 指派：包 published → offered，对 Top-N 候选建 offer 行。
     match_breakdown 记 mode 与指派序（P1-2 撮合产出真实 breakdown 后替换）。"""
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError(
-            "verifier_role_required", "只有平台侧可指派。", 403
+            "verifier_role_required", "只有平台侧（admin/project_lead）可指派。", 403
         )
     if not candidate_user_ids:
         raise DispatchServiceError("invalid_request", "candidate_user_ids 不能为空。")
@@ -146,7 +147,9 @@ def claim_package(
 ) -> DispatchOffer:
     """claim 抢单登记（C9 开闸三条件 + 种子城市开关全过才允许）。
     评估窗收集期裁决（3–5s）随 P1-2 撮合核心落位——本入口只登记候选（留注⑩）。"""
-    if actor.role not in ("admin", "fde_engineer", "project_lead"):
+    # 抢单主体＝交付者（fde_engineer，供给池授予）或平台侧操作员（审计
+    # P0-1：企业 project_lead 不再凭角色名视为平台侧）。"""
+    if actor.role != "fde_engineer" and not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "当前角色不能抢单。", 403)
     package = session.get(DeliveryPackage, package_id)
     if package is None:
@@ -227,7 +230,7 @@ def accept_offer(
     if package is None:
         raise DispatchServiceError("package_not_found", "交付包不存在。", 404)
     # 接单人 = 候选本人（平台侧可代确认中签，§6.2 确认窗语义）
-    if actor.id != offer.candidate_user_id and actor.role not in ("admin", "project_lead"):
+    if actor.id != offer.candidate_user_id and not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "只有候选人本人或平台侧可接单。", 403)
     if offer.status != "offered":
         raise DispatchServiceError(

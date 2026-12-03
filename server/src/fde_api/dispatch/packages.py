@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fde_api.auth.models import User
-from fde_api.dispatch.access import grant_package_access
+from fde_api.dispatch.access import grant_package_access, is_dispatch_platform_operator
 from fde_api.dispatch.channel_guard import ChannelGuardError, ensure_package_channel
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.dispatch.models import (
@@ -297,7 +297,7 @@ def create_package(
         raise DispatchServiceError(
             "invalid_request", "onsite_required 必须是布尔值（缺省＝未设置）。"
         )
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError(
             "verifier_role_required", "只有平台侧（admin/project_lead）可建交付包。", 403
         )
@@ -373,7 +373,7 @@ def publish_package(
     project_id = session.scalar(select(DeliveryPackage.project_id).where(DeliveryPackage.id == package_id))
     if project_id is None:
         raise DispatchServiceError("package_not_found", "交付包不存在。", 404)
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError(
             "verifier_role_required", "只有平台侧可发布交付包。", 403
         )

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from fde_api.auth.models import User
 from fde_api.dispatch import scoring
+from fde_api.dispatch.access import is_dispatch_platform_operator
 from fde_api.dispatch.cities import load_dispatch_cities
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.dispatch.models import (
@@ -56,7 +57,7 @@ def override_required_level(
 ) -> DeliveryPackage:
     """§4.5/§4.6：发布前人工覆盖 required_level，必填 reason + 留痕
     （快照在覆盖后的发布时计算，§2.3 顺序天然成立）。"""
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "只有平台侧可覆盖等级门槛。", 403)
     if level not in ("L1", "L2", "L3", "L4"):
         raise DispatchServiceError("invalid_request", "level 必须是 L1/L2/L3/L4。")
@@ -308,7 +309,7 @@ def match_package(
     session: Session, *, actor: User, package_id: str
 ) -> dict[str, Any]:
     """对 published 包跑两段式撮合，落 Top3 offer（§4.1–§4.8）。"""
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "只有平台侧可执行撮合。", 403)
     package = session.get(DeliveryPackage, package_id)
     if package is None:

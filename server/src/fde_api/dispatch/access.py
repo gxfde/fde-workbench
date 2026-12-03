@@ -33,6 +33,25 @@ from fde_api.workbench.models import Project
 ACCESS_ROLES = ("lead", "seller", "delivery", "audit")
 
 
+def is_dispatch_platform_operator(user: User) -> bool:
+    """派单域「平台侧」判定＝**角色 ∧ 平台身份**（定向业务审计现役 P0-1，2026-12-03）。
+
+    单租户时代「角色名＝平台侧」成立；企业注册开放后 ``project_lead`` 同时是
+    **企业注册初始角色**（registration/service.py），仅凭角色判定 ⇒ 企业身份
+    可行使撤回／接单（把自己加成成员并占交付席位）／指派／撮合／看全平台
+    档案与争议单等平台动作。本判定收口为：admin 恒平台侧；project_lead 还须
+    是平台身份（``orgs/isolation.py::is_platform_identity``——存量用户迁移
+    回填 ``is_platform_user=true``，语义零变化；企业身份一律 False）。
+    派单域全部平台侧闸（routes/packages/offer_service/matching/disputes）
+    只许经本函数判定，禁止再裸判角色名。
+    """
+    if user.role not in ("admin", "project_lead"):
+        return False
+    from fde_api.orgs.isolation import is_platform_identity  # 懒导入防包环
+
+    return is_platform_identity(user)
+
+
 def grant_package_access(
     session: Session,
     *,

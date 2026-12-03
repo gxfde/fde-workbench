@@ -33,6 +33,7 @@ from fde_api.ai.prompt_registry import version_of
 from fde_api.auth.models import User
 from fde_api.control.ai_server_client import execute_ai_prompt
 from fde_api.control.dsh_runtime import DSHRuntimeError
+from fde_api.dispatch.access import is_dispatch_platform_operator
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.dispatch.matching import (
     _client_city,
@@ -270,7 +271,7 @@ def recommend_dispatch_package(
     成功 ⇒ 事件 ``dispatch_ai_recommended``（sha256＋计数，不带建议全文）
     ＋返件（规则腿排序＋AI 建议并列）。
     """
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "只有平台侧可执行撮合建议。", 403)
     package = session.get(DeliveryPackage, package_id)
     if package is None:
@@ -420,7 +421,7 @@ def record_recommendation_decision(
     - adopted ⇒ adopted_candidate_ids 必须非空去重字符串列表（≤MAX_AI_CANDIDATES）；
     - rejected ⇒ adopted_candidate_ids 必须为空数组（驳回不收集名单）。
     """
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "只有平台侧可记录撮合建议决定。", 403)
     package = session.get(DeliveryPackage, package_id)
     if package is None:

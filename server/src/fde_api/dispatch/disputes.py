@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fde_api.auth.models import User
+from fde_api.dispatch.access import is_dispatch_platform_operator
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.dispatch.models import DeliveryPackage, DeliverySettlement, Dispute
 from fde_api.projects.events import record_event
@@ -42,7 +43,7 @@ def open_dispute(
     l0_report_source_uri: str | None = None,
 ) -> Dispute:
     """人工打开争议（L1 平台运营 / L2 双人复核入口）。L0 只由对账自动产。"""
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "只有平台侧可打开争议。", 403)
     if layer not in ("L1", "L2"):
         raise DispatchServiceError("invalid_request", "人工打开仅限 L1/L2（L0 由对账自动产）。")
@@ -95,7 +96,7 @@ def resolve_dispute(
     close: bool = False,
 ) -> Dispute:
     """人工裁决（§6.6：处罚类动作 100% 人工；L2 双签留痕二期留注⑯）。"""
-    if actor.role not in ("admin", "project_lead"):
+    if not is_dispatch_platform_operator(actor):
         raise DispatchServiceError("forbidden", "裁决是人工动作，仅平台侧可执行。", 403)
     dispute = session.get(Dispute, dispute_id)
     if dispute is None:

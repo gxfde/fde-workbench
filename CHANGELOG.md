@@ -2,6 +2,29 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — 派单域平台侧判定收口：角色 ∧ 平台身份（定向审计现役 P0-1，2026-12-03）
+
+- **漏洞（生产今天可触发）**：`project_lead` 同时是**企业注册初始角色**（registration/service.py），而派单域全部「平台侧」判定此前只看角色名（`_PLATFORM_ROLES=("admin","project_lead")` 及各模块内联同款元组，共 24 处：routes 13／packages 2／offer_service 3／matching 2／disputes 2／recommend_ai 2）⇒ 任意企业注册账号可行使撤回交付包、包级接单（跳过本人与 package_access 校验，经 `handover_accepted_member` 把自己加成项目成员并占交付席位）、指派、撮合、覆盖等级门槛、查看全平台供给池档案与争议单、AI 撮合建议等平台动作。多租户＋公网「注册即活」上线后，该单租户时代语义债从不可达变为现实越权面。
+- **修法（单一权威）**：NEW `dispatch/access.py::is_dispatch_platform_operator`＝角色 ∧ `orgs/isolation.py::is_platform_identity`——admin 恒平台侧；`project_lead` 还须是平台身份（存量用户迁移已回填 `is_platform_user=true` ⇒ **存量语义零变化**；企业注册账号一律 False）。24 处判定全部收口到该函数；`offer_service.claim_package` 抢单保留 `fde_engineer`（交付者本人）∨ 平台侧操作员；accept 路由企业身份回落「本人 ∧ delivery 授权」既有路径（无授权 404，不泄露包存在性；冒充代他人 403）。
+- **先红后改**：NEW `server/tests/test_dispatch_platform_identity.py` 10 钉——修复前实测企业 `project_lead` 可 200/201 完成 profiles/disputes 读取与 offers 指派、accept 自纳入、withdraw 撤回（漏洞面逐条实证）；修复后全 403/404，存量平台 `project_lead` 与 admin 正例零回归；另含**静态钉**——dispatch 域（除 access.py 本体）禁止再出现裸平台角色名判定（`_PLATFORM_ROLES` 或内联元组），防新增路由复发。
+- 定向回归：`test_dispatch_p0/p1_r6/p2_r9_p24/b2_console/capacity_evidence/profile_enable/settlement_admin`＋`test_org_scope_static_nail` 共 **95 passed**；ruff 全清。零迁移零路由（判定面收窄非新增面）零表。
+
+## [未发布] — 路线 B 批次 1：免登录角色体验中心＋四入口统一注册页（#622，2026-12-03 上线）
+
+- NEW `PublicRoleTryPage.tsx`＝角色体验中心（`#try`/`#try/founder|deliverer|partner`）：创业者 4 卡＋交付者 4 卡＋合作商体验区，零 LLM／零 URL 抓取；`EnterpriseRegisterPage.tsx` 升级四入口统一注册页（`POST /api/v1/auth/register/<entry>` 201＋`verification_email:"failed"` 显式兜底＋resend 60s 冷却；partner intake 闭集）；登录页双入口。全量 vitest 1298 passed；公网 `app.fde18.com` 上线＋r65 便携版。
+
+## [未发布] — 体验中心 4+4 卡重构：工程边界与信任锚点（#624，2026-12-03 上线）
+
+- 一期试点包补 `outOfScope`/`acceptanceCriteria`、AI 获客卡去合规雷（不承诺效果、不代发触达）、卡片 3 问卷外链改 `https://diag.fde18.com/#diagnostics`（修复 app 域诊断闸 404 的站内死链）；`web-DsuosWy1.js` 上线。
+
+## [未发布] — 红队复核批次 A：全站获客转化链路 P0/P1 口径矛盾修复（#625，2026-12-03 上线）
+
+- 派单池开/关矛盾（明示六城默认关闭不承诺开闸时间）、对外口径全换 ADR-011 金额（标准一期试点单 ¥55,000：拉单 ¥11,550／交付 ¥19,250）、创业者 30 天归属保护期、注册页必选《隐私说明》勾选、429 限流兜底文案、`index.html` OG meta、演练卡 sessionStorage 带入注册页、顶栏返回官网；`web-4yrJ2STP.js` 上线。
+
+## [未发布] — 注册即活文案对齐＋管理员新注册邮件通知（#626，2026-12-03 上线）
+
+- 服务端：NEW `FDE_REGISTRATION_ADMIN_NOTIFY_EMAIL`（缺省空＝不发送）＋`dispatch_admin_registration_notice` 经同一发信五闸 best-effort 通知（失败不阻塞注册）；生产已配 `58462822@qq.com` 并容器内复验。前端：体验中心与注册页 5 处「3 个工作日审核回复」改「注册并验证邮箱即可登录；接单/授牌前的资质审核在提交自证材料后由人工处理」；`web-CCIt4Y4j.js` 上线。
+
 ## [未发布] — 注册管理员通知补强：三态行为钉＋正文带注册方邮箱（2026-12-03）
 
 - 补齐 PR #626（管理员邮件通知）审查的四项缺口。另经源码核实，SMTP 的连接与 TLS 异常已转换为 `MailingServiceError`，由通知函数捕获并返回 `{"status":"failed"}`；这条异常路径不另改。

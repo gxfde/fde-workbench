@@ -318,12 +318,12 @@ _EXCLUSION_RECORDS = {
         "measured": {"a": 404, "same_role_a": 404, "b_owner": 404},
     },
     ("GET", "/api/v1/dispatch/packages/<package_id>/offers"): {
-        "reason": "阳性对照不可行：A 实测 403、同角色 A 实测 404、B 属主同路径实测 404（B 属主非 200 ⇒ 阳性对照不可构造，同码假绿风险），本轮夹具无该资源前置状态",
+        "reason": "阳性对照不可行：A 实测 403、同角色 A 实测 403、B 属主同路径实测 403（B 属主非 200 ⇒ 阳性对照不可构造，同码假绿风险），本轮夹具无该资源前置状态。2026-12-03 定向审计 P0-1 修复（平台侧判定＝角色∧平台身份）后重测：企业 project_lead 不再过平台侧角色闸，旧实测 (403,404,404) 里同角色 A／B 属主的 404 正是「过了闸撞包缺失」的漏洞痕迹，现测全 403",
         "exclusion_kind": "positive_control_infeasible",
         "verified_positive_control": False,
         "sweep_required": False,
-        "b_owner_status": 404,
-        "measured": {"a": 403, "same_role_a": 404, "b_owner": 404},
+        "b_owner_status": 403,
+        "measured": {"a": 403, "same_role_a": 403, "b_owner": 403},
     },
     ("GET", "/api/v1/document-templates/<version_id>/download-url"): {
         "reason": "admin-only 平台面，非企业 token 读面：A 实测 403、同角色 A 实测 403、B 属主实测 403；M6 已证 admin 全量可见是平台能力非漏洞",

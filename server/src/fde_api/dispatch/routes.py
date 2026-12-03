@@ -15,6 +15,7 @@ from sqlalchemy import select
 from fde_api.auth.decorators import require_auth
 from fde_api.dispatch.access import (
     has_package_access,
+    is_dispatch_platform_operator,
     list_accessible_package_ids,
     require_package_access,
     serialize_package_whitelist,
@@ -44,7 +45,8 @@ from fde_api.workbench.models import Project
 
 blueprint = Blueprint("dispatch", __name__, url_prefix="/api/v1/dispatch")
 
-_PLATFORM_ROLES = ("admin", "project_lead")
+# 平台侧判定单一权威＝access.is_dispatch_platform_operator（角色 ∧ 平台身份，
+# 审计 P0-1 2026-12-03）——本域禁止再裸判角色名。
 
 
 def _dispatch_error(error: DispatchServiceError):
@@ -211,7 +213,7 @@ def declare_agent_assisted_route(package_id: str):
 @blueprint.post("/packages/<package_id>/withdraw")
 @require_auth
 def withdraw_package_route(package_id: str):
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可撤回交付包。", 403)
     session = db.session()
     try:
@@ -235,7 +237,7 @@ def accept_package_route(package_id: str):
     if not isinstance(delivery_user_id, str) or not delivery_user_id:
         return error_response("invalid_request", "delivery_user_id 必填。", 400)
     actor = g.current_user
-    if actor.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(actor):
         # 交付方本人接单：须是被指派人且持该包未撤销 delivery 授权（§9.2）
         if actor.id != delivery_user_id:
             return error_response(
@@ -261,7 +263,7 @@ def accept_package_route(package_id: str):
 @require_auth
 def create_offers_route(package_id: str):
     payload = _json_body() or {}
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可指派。", 403)
     candidates_raw = payload.get("candidate_user_ids") or []
     if not isinstance(candidates_raw, list) or not candidates_raw or not all(
@@ -571,7 +573,7 @@ def list_package_offers_route(package_id: str):
     deadline=§6.2 窗口现算（claim 15 分钟确认窗 / assign 包响应窗）；
     rank/explanation 取自 match_breakdown（§4.8 释明对平台侧同可见）。
     """
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可查看包的 offer 留痕。", 403)
     from fde_api.dispatch.models import DispatchOffer
     from fde_api.dispatch.offer_service import offer_deadline
@@ -648,7 +650,7 @@ def claim_package_route(package_id: str):
 @require_auth
 def match_package_route(package_id: str):
     """撮合 Top3（§4.1–§4.8；平台侧；无公示规则版本 422=降级态人工排序）。"""
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可执行撮合。", 403)
     session = db.session()
     try:
@@ -666,7 +668,7 @@ def match_package_route(package_id: str):
 def override_required_level_route(package_id: str):
     """发布前人工覆盖 required_level（§4.5；必填 reason，留痕）。"""
     payload = _json_body() or {}
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可覆盖等级门槛。", 403)
     level, reason = payload.get("level"), payload.get("reason")
     if not isinstance(level, str) or not isinstance(reason, str) or not reason.strip():
@@ -697,7 +699,7 @@ def override_required_level_route(package_id: str):
 @require_auth
 def list_profiles_route():
     """能力档案 + 产能看板数据（P2-1/§3.2/§6.5；平台侧——档案含他人在途计数）。"""
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可查看供给池档案。", 403)
     from fde_api.commercial.models import CommercialEntitlement
     from fde_api.dispatch.models import DispatchOffer, FdeProfile
@@ -788,7 +790,7 @@ def list_profiles_route():
 @require_auth
 def list_rules_route():
     """规则版本与只读常数（P2-1 权重配置页；平台侧）。"""
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可查看规则版本。", 403)
     from fde_api.dispatch.models import DispatchRuleVersion
     from fde_api.system_configuration import DISPATCH_CONSTANTS
@@ -833,7 +835,7 @@ def list_disputes_route():
     L0 草稿由 T+30 对账自动产（L0 禁人工打开）；L1/L2 人工打开、人工裁决。
     l0_report_source_uri 是指针红线字段：只透出指针本身，永不内联对账单本体。
     """
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可查看争议单。", 403)
     from fde_api.dispatch.models import Dispute
     from fde_api.workbench.models import User as UserModel
@@ -894,7 +896,7 @@ def list_disputes_route():
 def open_dispute_route():
     """人工打开争议（L1 平台运营 / L2 双人复核入口；L0 只由对账自动产）。"""
     payload = _json_body() or {}
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可打开争议。", 403)
     package_id = payload.get("package_id")
     layer, reason = payload.get("layer"), payload.get("reason")
@@ -947,7 +949,7 @@ def open_dispute_route():
 def resolve_dispute_route(dispute_id: str):
     """人工裁决（§6.6：结论必填；close=true 直接关闭，否则转 resolved 待复核收口）。"""
     payload = _json_body() or {}
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "裁决是人工动作，仅平台侧可执行。", 403)
     resolution = payload.get("resolution")
     close = payload.get("close", False)
@@ -986,7 +988,7 @@ def simulator_replay_route():
     种子化仿真留在 CLI（simulator.py 自建引擎连沙箱库，库名须 _sim/_test
     结尾）——绝不可经 HTTP 触发写库，口径=仿真不作为真实成绩。
     """
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可执行回放。", 403)
     from fde_api.dispatch.simulator import replay_scoring
 
@@ -1006,7 +1008,7 @@ def list_claim_gates_route():
     种子开关在 seeds/dispatch_cities.json（文件权威）——本路由只读展示，
     改开关走代码流程，不提供 HTTP 翻转。
     """
-    if g.current_user.role not in _PLATFORM_ROLES:
+    if not is_dispatch_platform_operator(g.current_user):
         return error_response("forbidden", "只有平台侧可查看开闸看板。", 403)
     from fde_api.dispatch.cities import claim_gate_status, load_dispatch_cities
 
