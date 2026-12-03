@@ -187,6 +187,9 @@ class Settings(BaseSettings):
     # 缺省 = 拍板值「交付者与区域审核、企业与创业者自助激活」；改此值即切换
     # 审核制（验收「审核制开关生效」）。
     registration_review_entries: str = "deliverer,partner"
+    # 新账号注册后的管理员通知收件箱（留空＝不发送；配置后经由同一发信通道
+    # best-effort 发送简明通知，失败不阻塞用户注册）。
+    registration_admin_notify_email: str = ""
     # WP-E SES 发信（goal-r3 G9 预建）：默认整体关闭、零行为影响；SES 生产批复
     # 下来只需改配置启用。发信域约束按项目口径：主域（somwyn.com）不发信，
     # 只允许配置的子域（如 mail.somwyn.com）。DKIM/SPF 的 DNS 记录不写死在代码，

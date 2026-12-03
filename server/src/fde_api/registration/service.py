@@ -438,6 +438,56 @@ def send_verification_email(
     return {"status": "sent", "message_id": result.get("message_id")}
 
 
+def dispatch_admin_registration_notice(
+    settings: Settings, *, registration_data: dict[str, Any]
+) -> dict[str, Any]:
+    """注册事务提交后向管理员发送新注册通知（独立会话、best-effort，失败不阻塞注册）。"""
+    recipient = settings.registration_admin_notify_email.strip()
+    if not recipient:
+        return {"status": "skipped"}
+    from fde_api.extensions import db
+
+    session = db.session()
+    try:
+        return send_admin_registration_notice(
+            session, settings=settings, recipient=recipient, registration_data=registration_data
+        )
+    finally:
+        session.close()
+
+
+def send_admin_registration_notice(
+    session: Session,
+    *,
+    settings: Settings,
+    recipient: str,
+    registration_data: dict[str, Any],
+) -> dict[str, Any]:
+    reg_id = str(registration_data.get("registration_id") or registration_data.get("user_id") or "")
+    entry = str(registration_data.get("entry") or "unknown")
+    username = str(registration_data.get("username") or "")
+    state = str(registration_data.get("registration_state") or "")
+    body = (
+        f"{settings.fde_product_name}收到新账号注册通知：\n\n"
+        f"- 注册入口：{entry}\n"
+        f"- 账号名：{username}\n"
+        f"- 当前状态：{state}\n"
+        f"- 注册编号：{reg_id}\n"
+    )
+    try:
+        result = send_email(
+            settings=settings,
+            session=session,
+            recipient=recipient,
+            subject=f"新注册通知（{entry}）——{settings.fde_product_name}",
+            body=body,
+            idempotency_key=f"registration-admin-notify:{reg_id or username}",
+        )
+    except MailingServiceError as error:
+        return {"status": "failed", "code": error.code}
+    return {"status": "sent", "message_id": result.get("message_id")}
+
+
 # ---------------------------------------------------------------------------
 # 邮箱验证与重发
 # ---------------------------------------------------------------------------

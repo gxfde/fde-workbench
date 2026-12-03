@@ -26,6 +26,7 @@ from fde_api.registration.models import ENTRY_TYPES
 from fde_api.registration.service import (
     RegistrationError,
     _ensure_surface_open,
+    dispatch_admin_registration_notice,
     dispatch_verification_email,
     list_registrations,
     register_account,
@@ -152,6 +153,7 @@ def register_route(entry: str):
     data["verification_email"] = dispatch_verification_email(
         settings, recipient=str(data["email"]), raw_token=raw_token
     )
+    dispatch_admin_registration_notice(settings, registration_data=data)
     return jsonify({"data": data, "error": None}), 201
 
 

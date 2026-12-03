@@ -61,13 +61,13 @@ const ENTRY_META: Array<{
     entry: "deliverer",
     label: "交付者（接单）",
     heading: "交付者注册",
-    subtitle: "注册并验证邮箱后在能力档案提交 1 份能力自证，人工审核（3 个工作日内回复）通过即可进入平台交付任务池。",
+    subtitle: "注册并验证邮箱即可登录；接单前的资质审核在提交 1 份能力自证之后由人工处理。",
   },
   {
     entry: "partner",
     label: "区域合作商（市代/省代）",
     heading: "区域合作商注册",
-    subtitle: "市代与省代统一由此登记意向级别与区域，人工审核（3 个工作日内回复）通过后开通区域伙伴运营台。",
+    subtitle: "市代与省代统一由此登记意向级别与区域，注册并验证邮箱即可登录；正式授牌前的资质审核在提交自证之后进行。",
   },
 ]
 
@@ -204,7 +204,7 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
       const subjectPart = created.subject_key ? `，主体 ${created.subject_key}` : ""
       const reviewPart =
         entry === "deliverer" || entry === "partner"
-          ? "邮箱验证完成后提交资质/能力自证，人工审核 3 个工作日内回复（未通过会告知缺项并支持补交）。"
+          ? "验证邮箱后即可直接登录工作台；接单或正式授牌前的资质审核在提交自证材料后由人工处理。"
           : ""
       if (created.verification_email === "failed") {
         setEmailFailed(true)

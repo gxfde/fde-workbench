@@ -440,7 +440,7 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
             </p>
             <ul>
               <li><strong>零入池费、零保证金：</strong>不收会员费，不搞低价竞标比稿。</li>
-              <li><strong>能力自证审核（3 个工作日内回复）：</strong>注册并验证邮箱后，在工作台「能力档案（#dispatch/profiles）」提交 1 份过往交付案例或能力自证，人工审核通过即进入平台<strong>交付任务池（试点单池）</strong>；未通过会告知具体缺项并支持补交。</li>
+              <li><strong>注册即可登录，资质审核后置：</strong>注册并验证邮箱即可直接登录工作台浏览；接单前须提交 1 份过往交付案例或能力自证，人工审核通过后进入平台<strong>交付任务池（试点单池）</strong>，未通过会告知具体缺项并支持补交。</li>
               <li><strong>先看范围再自主接单：</strong>系统按技能标签与所在城市匹配试点任务，你先看清楚范围边界与验收口径再决定是否接单。<strong>派单撮合引擎当前六城默认关闭、不承诺开闸时间</strong>，任务池与派单撮合以平台当期公告为准。</li>
             </ul>
             <div className="form-actions">
@@ -461,7 +461,7 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
             <ul>
               <li><strong>每行政区一位独家 · 不跨区：</strong>按行政区划授权独家合作席位，避免区域内恶性竞争。</li>
               <li><strong>不收加盟费、不收保证金：</strong>具体合作条件与阶梯权益按区域能级以经复核的书面材料为准，不承诺稳赚包回本。</li>
-              <li><strong>审核预期明确：</strong>提交登记后由总部在 <strong>3 个工作日内</strong>复核回复；未开放区域不预先授意宣传，审核通过后开通「区域伙伴运营台」。</li>
+              <li><strong>注册即可登录，授牌前人工审核：</strong>完成注册并验证邮箱即可登录查看「区域伙伴运营台」；正式授牌与区域授权须在提交资质自证后由总部人工复核，未开放区域不预先授意宣传。</li>
             </ul>
             <div className="form-actions">
               <a className="primary-button" href="#register?entry=partner">提交区域合作申请（去注册）</a>
