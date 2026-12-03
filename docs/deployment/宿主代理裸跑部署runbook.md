@@ -20,7 +20,7 @@
 | 工作区根目录 | Windows 路径，服务端和代理**必须一致** | `ls D:/test/agent-workspaces` |
 
 > ⚠️ **docker 别名陷阱**：`server/.env` 默认的 `FDE_DATABASE_URL=...@twenty-db:5432/...`、
-> `FDE_REDIS_URL=redis://redis:6379/0` 是容器网络内部地址，Windows 原生服务端**连不上**。
+> `FDE_REDIS_URL=redis://redis:6379/0`（compose 部署态为 `redis://<项目名>-redis-1:6379/0`，同理）是容器网络内部地址，Windows 原生服务端**连不上**。
 > 裸跑态必须改成 Windows 可达地址（见 §1），或显式用进程环境变量覆盖。
 
 Redis 若没有 Windows 可达实例，可临时起一个发布到 `127.0.0.1:6379` 的容器：

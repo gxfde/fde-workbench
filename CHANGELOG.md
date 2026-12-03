@@ -2,6 +2,13 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — 跨栈 Redis 服务别名根治：compose 唯一主机名＋接管检查器歧义探针（2026-12-03）
+
+- 根治 2026-11-14 本机首发的「跨栈 Redis 服务别名 DNS 轮询」（goal-liveinfra R1 当时按拍板清退孤儿栈消解、根治件未实施；2026-12-03 远端 `app`＋`diag` 两套正式栈重建后复发——实测六个应用容器对名 `redis` 均解析出两个 IP，app 的 worker／scheduler 实连 diag 的 Redis，`fde:health:*` 心跳键只落在 diag 一侧，健康探针在 unhealthy／healthy 间反复误报；原怀疑的「worker 卡死」不成立，当日维护作业 30 毫秒即成功）。修法＝任务书 R1-A 的推广：`compose.yaml` 三处 `FDE_REDIS_URL` 由服务别名 `redis` 改为「本栈项目名」前缀的容器名 `redis://${COMPOSE_PROJECT_NAME}-redis-1:6379/0`——零配置、每栈自动指向自己的 Redis，服务名与 `depends_on` 不变；`docker compose config` 在 `fde-workbench-demo`／`fde-diag`／`fde-workbench` 三个项目名下实渲染逐一核对（三服务各一份）。
+- `scripts/deploy/takeover_check.py` 三处加固：①live 模式新增第 6 查「Redis 主机名歧义探针」——在 api 容器内解析 `FDE_REDIS_URL` 主机名，逐地址核对是否属于 `<project>-redis-1`，落到对方栈地址即 FAIL（本栈 redis 挂多张网时按容器归属判、不按地址个数；探针不可用降 WARN 如实说明；URL 口令只取主机名与端口、永不回显）；②「在位」判定（compose 插值变量＋关键键）只认未注释行——此前 `# FDE_JWT_SECRET=` 一行即可让防丢键的 FAIL 闸假通过（2026-12-03 定向审计 P2）；③Compose 预置变量 `COMPOSE_PROJECT_NAME` 豁免「根 `.env` 必含」。
+- 测试：`server/tests/test_deploy_takeover_check.py` 17→**32 passed**（新增 15 例：预置变量豁免／注释行不算在位／仓库 compose 的 Redis 地址权威钉＋redis 服务不得自定义 `container_name`／探针七形态——跨栈 FAIL 且零口令回显、本栈双网 OK、探针不可用 WARN、无 URL 跳过、无法解析 FAIL、归属不明多址 FAIL／单址 WARN）。零迁移、零路由、零表、零业务代码改动，口径不变。
+- **部署须知**：合并后两套远端栈各 `docker compose up -d --force-recreate api worker scheduler`（redis 不动、镜像不必重建），再跑 `takeover_check.py --live --project <项目名>` 与心跳键归位复验；本轮**未代为执行远端重建**，待单独授权后择窗实施。
+
 ## [未发布] — 注册漏斗两处体验缺口：邮箱验证结果页＋USCC 字符集预检（2026-12-01）
 
 - 补注册漏斗体验缺口两处（行动清单 2026-11-30 §当前状态 ③④，均「待排期」转落地）：零迁移、零后端改动、不动注册路由契约、不新增后端写面；桌面全量 vitest 1297 passed、typecheck 零错。

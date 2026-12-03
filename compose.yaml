@@ -13,8 +13,9 @@ services:
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    # 不发布宿主端口：只有 api 容器经 docker 网络访问 redis（redis://redis:6379），
-    # 免密码 Redis 暴露到 0.0.0.0 等于局域网可 FLUSHALL。
+    # 不发布宿主端口：只有 api/worker/scheduler 容器经 docker 网络访问 redis
+    # （客户端地址见 api 的 FDE_REDIS_URL 说明），免密码 Redis 暴露到 0.0.0.0
+    # 等于局域网可 FLUSHALL。
     volumes: ["fde_redis:/data"]
     networks:
       - automation_qiflow-net
@@ -35,7 +36,12 @@ services:
       # 容器内用 Docker 网络别名（stable），而非 localhost；
       # DB 口令在仓库根 .env（gitignored）的 FDE_DB_PASSWORD，不进 VCS。
       FDE_DATABASE_URL: postgresql+psycopg://fde:${FDE_DB_PASSWORD:?FDE_DB_PASSWORD missing in .env}@twenty-db:5432/fde_workbench
-      FDE_REDIS_URL: redis://redis:6379/0
+      # Redis 用「本栈项目名」前缀的容器名，不用服务别名 redis：两套 compose 栈共处
+      # 同一 Docker 网络时（如 app 栈＋diag 轻部署栈）服务别名同为 redis ⇒ DNS 轮询
+      # 解析到对方栈的 Redis（心跳键落错栈、队列互抢、限流桶分裂；2026-11-14 本机、
+      # 2026-12-03 远端两度实发）。容器名 <项目名>-redis-1 全网唯一；服务名与
+      # depends_on 不变。takeover_check --live 的别名歧义探针会拦住回退。
+      FDE_REDIS_URL: redis://${COMPOSE_PROJECT_NAME}-redis-1:6379/0
       FDE_API_HOST: 0.0.0.0
       FDE_API_PORT: "8010"
       # E2E 贯通轮（2026-11-17）：文档模板目录显式指向挂载点。
@@ -85,7 +91,7 @@ services:
       - ./server/.env
     environment:
       FDE_DATABASE_URL: postgresql+psycopg://fde:${FDE_DB_PASSWORD:?FDE_DB_PASSWORD missing in .env}@twenty-db:5432/fde_workbench
-      FDE_REDIS_URL: redis://redis:6379/0
+      FDE_REDIS_URL: redis://${COMPOSE_PROJECT_NAME}-redis-1:6379/0  # 同 api：本栈唯一容器名，勿改回服务别名 redis
       FDE_API_HOST: 0.0.0.0
       FDE_API_PORT: "8010"
       # 同 api：document.generate job 在 worker 消费，生成 fallback 读模板盘上文件。
@@ -120,7 +126,7 @@ services:
       - ./server/.env
     environment:
       FDE_DATABASE_URL: postgresql+psycopg://fde:${FDE_DB_PASSWORD:?FDE_DB_PASSWORD missing in .env}@twenty-db:5432/fde_workbench
-      FDE_REDIS_URL: redis://redis:6379/0
+      FDE_REDIS_URL: redis://${COMPOSE_PROJECT_NAME}-redis-1:6379/0  # 同 api：本栈唯一容器名，勿改回服务别名 redis
       FDE_API_HOST: 0.0.0.0
       FDE_API_PORT: "8010"
       # 同 api：保持三服务模板目录一致（scheduler 本身不消费模板，防漂移）。
