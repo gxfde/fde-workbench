@@ -36,7 +36,7 @@ from fde_api.control.api_catalog import CATALOG
 from fde_api.dispatch.models import FdeProfile
 from fde_api.workbench.models import OperationEvent
 
-from conftest import INITIAL_PASSWORD
+from conftest import INITIAL_PASSWORD, seed_seat_fee_ledger_row
 from test_research_subjects_api import (  # noqa: F401  (pytest fixture)
     admin_client,
     authorized_client_factory,
@@ -118,7 +118,7 @@ def test_role_value_domain_rejects_l_prefixed_values(admin_client, authorized_cl
 # ---------------------------------------------------------------------------
 
 
-def _prime_all(admin_client, user_id: str) -> None:
+def _prime_all(admin_client, user_id: str, db_session) -> None:
     assert (
         admin_client.post(_role_url(user_id), json={"role": "R3", "confirm_password": _pwd()}).status_code
         == 200
@@ -130,6 +130,8 @@ def _prime_all(admin_client, user_id: str) -> None:
         ).status_code
         == 200
     )
+    seed_seat_fee_ledger_row(db_session, user_id)  # H-03 互校：先落 seat_fee 台账行（fake 种子）
+    db_session.commit()  # 路由用例：种子须先落库，请求会话才可见
     assert (
         admin_client.post(
             _seat_url(user_id),
@@ -149,10 +151,10 @@ def _prime_all(admin_client, user_id: str) -> None:
     )
 
 
-def test_role_change_touches_only_role(admin_client, authorized_client_factory) -> None:
+def test_role_change_touches_only_role(admin_client, authorized_client_factory, db_session) -> None:
     """反例①：改角色分层不动席位/认证/交付资格——「按角色推导权益」会转红。"""
     target = authorized_client_factory("viewer").user
-    _prime_all(admin_client, target.id)
+    _prime_all(admin_client, target.id, db_session)
     before = admin_client.get(_read_url(target.id)).json["data"]["entitlement"]
 
     changed = admin_client.post(
@@ -168,11 +170,13 @@ def test_role_change_touches_only_role(admin_client, authorized_client_factory) 
 
 
 def test_seat_activation_does_not_touch_certification_or_role(
-    admin_client, authorized_client_factory
+    admin_client, authorized_client_factory, db_session
 ) -> None:
     """反例②：席位激活不动认证/角色/交付资格——「有席位即认证」派生式转红；
     同步只发生在 fde_profiles.status（pending→active 单向）。"""
     target = authorized_client_factory("viewer").user
+    seed_seat_fee_ledger_row(db_session, target.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     admin_client.post(
         _cert_url(target.id),
         json={"certified": False, "confirm_password": _pwd()},
@@ -204,7 +208,7 @@ def test_seat_activation_does_not_touch_certification_or_role(
 
 
 def test_certification_change_does_not_touch_seat_or_role(
-    admin_client, authorized_client_factory
+    admin_client, authorized_client_factory, db_session
 ) -> None:
     """反例③：认证翻转不动席位/角色——「认证即席位」派生式转红。
 
@@ -230,6 +234,8 @@ def test_certification_change_does_not_touch_seat_or_role(
     assert after["delivery_eligibility"] == before["delivery_eligibility"]
 
     # 反向再断言一次：已认证后再激活席位，认证不被席位动作触碰
+    seed_seat_fee_ledger_row(db_session, target.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     activated = admin_client.post(
         _seat_url(target.id),
         json={
@@ -248,6 +254,8 @@ def test_training_revocation_leaves_seat_active(
 ) -> None:
     """反例④：培训权益（1:N 行）撤销不影响订阅权益——培训与订阅互不推导。"""
     target = authorized_client_factory("viewer").user
+    seed_seat_fee_ledger_row(db_session, target.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     admin_client.post(
         _seat_url(target.id),
         json={
@@ -299,6 +307,8 @@ def test_seat_activation_syncs_pending_profile_only(
     db_session.add(FdeProfile(user_id=suspended_user.id, status="suspended"))
     db_session.commit()
 
+    seed_seat_fee_ledger_row(db_session, pending_user.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     ok = admin_client.post(
         _seat_url(pending_user.id),
         json={
@@ -321,6 +331,8 @@ def test_seat_activation_syncs_pending_profile_only(
     assert event.changes["fde_profile_status_sync"] == {"from": "pending", "to": "active"}
     assert event.changes["before"]["seat_status"] == "none"
 
+    seed_seat_fee_ledger_row(db_session, suspended_user.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     kept = admin_client.post(
         _seat_url(suspended_user.id),
         json={
@@ -333,6 +345,8 @@ def test_seat_activation_syncs_pending_profile_only(
     db_session.expire_all()
     assert db_session.get(FdeProfile, suspended_user.id).status == "suspended"
 
+    seed_seat_fee_ledger_row(db_session, plain_user.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     missing = admin_client.post(
         _seat_url(plain_user.id),
         json={
@@ -402,6 +416,8 @@ def test_audit_events_carry_request_id_and_never_the_password(
 ) -> None:
     target = authorized_client_factory("viewer").user
     admin_client.post(_role_url(target.id), json={"role": "R4", "confirm_password": _pwd()})
+    seed_seat_fee_ledger_row(db_session, target.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     admin_client.post(
         _seat_url(target.id),
         json={

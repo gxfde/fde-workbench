@@ -21,7 +21,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from conftest import INITIAL_PASSWORD
+from conftest import INITIAL_PASSWORD, seed_seat_fee_ledger_row
 from fde_api.auth.tokens import issue_access_token
 from fde_api.commercial.models import (
     CommercialEntitlement,
@@ -185,6 +185,8 @@ def test_qr055_seat_activation_requires_expires_at_and_db_check(
         db_session.flush()
     db_session.rollback()
 
+    seed_seat_fee_ledger_row(db_session, target.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     ok = admin_client.post(
         f"/api/v1/admin/commercial/users/{target.id}/seat-activation",
         json={
@@ -206,6 +208,8 @@ def test_qr056_and_qr059_settlement_rejects_packageless_and_duplicate_ledger(
         f"/api/v1/admin/commercial/users/{reporter_client.user.id}/role",
         json={"role": "R2", "confirm_password": INITIAL_PASSWORD},
     )
+    seed_seat_fee_ledger_row(db_session, reporter_client.user.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     admin_client.post(
         f"/api/v1/admin/commercial/users/{reporter_client.user.id}/seat-activation",
         json={

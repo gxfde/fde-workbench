@@ -40,7 +40,7 @@ from fde_api.commercial.models import (
 )
 from fde_api.workbench.models import OperationEvent
 
-from conftest import INITIAL_PASSWORD
+from conftest import INITIAL_PASSWORD, seed_seat_fee_ledger_row
 from multi_tenant_harness import make_enterprise_org, make_user
 
 # GB 32100 mod-31（与 ``commercial/quota_service.py`` 同算法——测试侧独立实现
@@ -155,6 +155,8 @@ def test_admin_cross_org_entitlement_writes_leave_cross_org_events(
     user_b = make_user(db_session, "viewer", org_id=org_b.id)
     headers = _auth(admin, settings)
 
+    seed_seat_fee_ledger_row(db_session, user_b.id)  # H-03 互校种子
+    db_session.commit()  # 路由用例：种子须先落库
     seat = client.post(
         f"/api/v1/admin/commercial/users/{user_b.id}/seat-activation",
         json={

@@ -29,6 +29,44 @@ _ALLOWED_TEST_DATABASE_NAMES = {"fde_workbench_test"}
 # 测试初始口令单点：曾散落在 14 个测试文件里重复定义同一字面量，持续制造
 # secret 扫描噪声（评审会跟进清单 P3-7）。合成值，改口令只改这里。
 INITIAL_PASSWORD = "InitialPass!234"
+
+
+def seed_seat_fee_ledger_row(
+    session,
+    user_id: str,
+    *,
+    amount="3980.00",
+    occurred_at=None,
+    package_code: str = "bootcamp_practical",
+    line_item: str = "software_subscription",
+    status: str = "recorded",
+):
+    """测试种子：给用户落一行 ``seat_fee`` 科目行（H-03 席位开通互校）。
+
+    H-03（三仓审计 R1）起 ``activate_seat`` 要求存在未作废 seat_fee 台账行；
+    本助手只服务于测试夹具（fake 数据、不触真实计费——§17-1 六道闸不变）。
+    ``occurred_at`` 可显式传过去时刻（判期用例造 13 个月前的旧行）。
+    """
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from fde_api.commercial.models import CommercialRevenueLedger
+
+    row = CommercialRevenueLedger(
+        subject_type="seat_fee",
+        line_item=line_item,
+        status=status,
+        amount=Decimal(str(amount)),
+        subject_user_id=user_id,
+        package_code=package_code,
+        source_uri="fdeops://test-seed/seat_fee",
+        content_hash="a" * 64,
+        recorded_by_user_id=user_id,
+        occurred_at=occurred_at or datetime.now(timezone.utc),
+    )
+    session.add(row)
+    session.flush()
+    return row
 _FORBIDDEN_DATABASE_NAMES = {
     "fde_workbench",
     "twenty",

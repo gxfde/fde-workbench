@@ -35,7 +35,7 @@ from fde_api.dispatch.settlements import (
 )
 from fde_api.workbench.models import Project
 
-from conftest import INITIAL_PASSWORD
+from conftest import INITIAL_PASSWORD, seed_seat_fee_ledger_row
 from test_commercial_opportunity_attribution import _sha
 from test_five_seat_allocations import _context, _payees
 
@@ -241,6 +241,7 @@ def test_reporter_seat_gate_entitlement_path(db_session):
     db_session.flush()
     from fde_api.commercial.service import activate_seat
 
+    seed_seat_fee_ledger_row(db_session, reporter.id)  # H-03 互校种子
     activate_seat(
         db_session,
         actor=admin,
