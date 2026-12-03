@@ -14,6 +14,7 @@ from typing import Any, TypeVar, cast
 
 from flask import current_app, request
 
+from fde_api.auth.public_endpoints import MARKER_ATTR
 from fde_api.config import Settings
 from fde_api.errors import error_response
 
@@ -48,6 +49,8 @@ def require_bridge_token(view: ViewFunction) -> ViewFunction:
             return error_response("invalid_bridge_token", "Bridge token is invalid.", 401)
         return view(*args, **kwargs)
 
+    # M-5.3（三仓审计 R1）：桥机器令牌族计入鉴权标记（全局兜底守卫识别）。
+    setattr(wrapped, MARKER_ATTR, True)  # noqa: B010  （_Wrapped 类型无法静态声明动态标记）
     return cast(ViewFunction, wrapped)
 
 

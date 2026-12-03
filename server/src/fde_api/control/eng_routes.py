@@ -26,6 +26,7 @@ from flask import Blueprint, Response, after_this_request, current_app, g, jsoni
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from fde_api.auth.public_endpoints import MARKER_ATTR
 from fde_api.auth.decorators import require_auth
 from fde_api.auth.models import User
 from fde_api.control import eng_console
@@ -174,6 +175,8 @@ def require_eng(*, write: bool = False) -> Callable:
                     return response
             return view(*args, **kwargs)
 
+        # M-5.3（三仓审计 R1）：工程台自有 Bearer 令牌族也计入鉴权标记（全局兜底守卫识别）。
+        setattr(wrapper, MARKER_ATTR, True)  # noqa: B010  （_Wrapped 类型无法静态声明动态标记）
         return wrapper
 
     return decorator

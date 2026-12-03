@@ -7,6 +7,7 @@ from typing import Any, TypeVar, cast
 import jwt
 from flask import current_app, g, request
 
+from fde_api.auth.public_endpoints import MARKER_ATTR
 from fde_api.auth.models import InvalidRoleError, User, VALID_ROLES
 from fde_api.auth.permissions import role_at_least
 from fde_api.config import Settings
@@ -49,6 +50,10 @@ def require_auth(view: ViewFunction) -> ViewFunction:
         g.current_user_org_id = user.org_id
         return view(*args, **kwargs)
 
+    # M-5.3（三仓审计 R1）：鉴权标记——全局兜底守卫
+    # （auth/public_endpoints.unauthenticated_endpoints）据此区分「已装饰」与
+    # 「漏装饰」；require_role/require_minimum_role 内部经本装饰器包裹，同享标记。
+    setattr(wrapped, MARKER_ATTR, True)  # noqa: B010  （_Wrapped 类型无法静态声明动态标记）
     return cast(ViewFunction, wrapped)
 
 
