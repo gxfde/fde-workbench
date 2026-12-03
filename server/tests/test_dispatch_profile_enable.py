@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from conftest import INITIAL_PASSWORD
+from conftest import INITIAL_PASSWORD, seed_seat_fee_ledger_row
 from fde_api.auth.models import User
 from fde_api.auth.passwords import hash_password
 from fde_api.auth.tokens import issue_access_token
@@ -347,6 +347,8 @@ def test_admin_registers_profile_then_enables_only_if_active(client, db_session,
     else:
         assert (response.status_code, response.json["error"]["code"]) == (409, "profile_not_active")
     if seat == "none":
+        seed_seat_fee_ledger_row(db_session, engineer.id)  # H-03 互校种子
+        db_session.commit()  # 路由用例：种子须先落库
         activated = client.post(
             f"/api/v1/admin/commercial/users/{engineer.id}/seat-activation",
             headers=headers,

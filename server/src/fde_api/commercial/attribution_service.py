@@ -703,7 +703,10 @@ def _require_sourcer_seat(session: Session, actor: User) -> None:
     - ① ``commercial_entitlements``：``seat_status='active'`` 且未过期
       （``seat_expires_at`` 为 NULL 视为未设到期，不算过期）；
     - ② G3 科目层：存在本人义务人的 ``seat_fee`` 有效行
-      （``status IN ('recorded','reconciled')``，voided 不算）。
+      （``status IN ('recorded','reconciled')``，voided 不算），且**一年内**
+      （``occurred_at >= now − 365 天``）——席位订阅是年度费，老缴费证据不
+      永久支撑拉单资格（H-03，三仓审计 R1：一笔 3980 不再终身有效）；续费
+      落第二行即重置时钟。
 
     都不成立 ⇒ 403 ``opportunity_reporter_seat_required``（fail-closed，
     不得静默放宽）。
@@ -723,6 +726,9 @@ def _require_sourcer_seat(session: Session, actor: User) -> None:
             CommercialRevenueLedger.subject_type == "seat_fee",
             CommercialRevenueLedger.subject_user_id == actor.id,
             CommercialRevenueLedger.status.in_(("recorded", "reconciled")),
+            # H-03 判期：台账行只作「已付费」证据，缴费时刻须在一年内。
+            CommercialRevenueLedger.occurred_at
+            >= datetime.now(timezone.utc) - timedelta(days=365),
         )
     )
     if ledger_row is not None:

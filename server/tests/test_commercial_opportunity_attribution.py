@@ -44,7 +44,7 @@ from fde_api.commercial.models import (
 )
 from fde_api.control.api_catalog import CATALOG
 
-from conftest import INITIAL_PASSWORD
+from conftest import INITIAL_PASSWORD, seed_seat_fee_ledger_row
 from test_research_subjects_api import (  # noqa: F401  (pytest fixture)
     admin_client,
     authorized_client_factory,
@@ -97,11 +97,14 @@ def _activate_seat(app, admin_user_id: str, user_id: str) -> None:
     ``app`` 形参接 AuthorizedClient（其 ``.client`` 才是 Flask test client）。
 
     ★ **M6 注记（2026-11-12）**：本夹具是**测试态激活**——**非商用态**、
-    **不触发真实计费**（不经首单扣费闸、不产生科目行、不落金额）；
+    **不触发真实计费**（不经首单扣费闸、金额为 fake 种子值）；
     它只把 ``commercial_entitlements.seat_status`` 置为 ``active`` 以满足
     报备资格闸，避免用例为「造一个 active 席位」而新增激活路径。
     此处**不与** §17-1「有真实外部交付者前不激活」的商用态纪律打架：
-    后者约束的是**商用态的席位激活与计费**，本夹具只服务于测试断言。"""
+    后者约束的是**商用态的席位激活与计费**，本夹具只服务于测试断言。
+
+    ★ **H-03（三仓审计 R1）**：激活与收费互校——先种一行未作废 seat_fee
+    科目行（fake 种子）再激活，满足 ``seat_fee_ledger_required`` 闸。"""
     from fde_api.auth.models import User as UserModel
     from fde_api.commercial.service import activate_seat
     from fde_api.extensions import db
@@ -110,6 +113,7 @@ def _activate_seat(app, admin_user_id: str, user_id: str) -> None:
         session = db.session()
         admin = session.get(UserModel, admin_user_id)
         assert admin is not None
+        seed_seat_fee_ledger_row(session, user_id)
         activate_seat(
             session,
             actor=admin,

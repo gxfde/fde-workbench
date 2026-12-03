@@ -38,6 +38,7 @@ from fde_api.commercial.models import (
     SEAT_STATUSES,
     TRAINING_ITEM_TYPES,
     CommercialEntitlement,
+    CommercialRevenueLedger,
     TrainingEntitlement,
 )  # noqa: F401 —— CERTIFICATION_STATUSES/SEAT_STATUSES 为 __all__ 再导出
 from fde_api.dispatch.models import FdeProfile
@@ -330,6 +331,25 @@ def activate_seat(
         raise _error("seat_already_active", "该用户年度席位已激活，不重复激活。", 409)
     if parsed_expires_at is None:
         raise _error("invalid_request", "expires_at 必填（激活年度席位须设定到期时刻）。")
+    # H-03（三仓审计 R1，2026-12-03 拍板：先做结构）：席位开通与收费互校——
+    # 激活必须引用台账：无未作废 ``seat_fee`` 科目行即拒（fail-closed 409），
+    # 堵「不写台账免费开通 ⇒ 收入漏记」。先记账后激活；首单扣费链在同一
+    # 事务内先落科目行再激活，本闸不触碰其顺序。红线：本轮只加互校结构，
+    # §17-1「真实计费激活」六道闸零变化（本闸不产生任何收费）。
+    seat_fee_row = session.scalar(
+        select(CommercialRevenueLedger.id).where(
+            CommercialRevenueLedger.subject_type == "seat_fee",
+            CommercialRevenueLedger.subject_user_id == user.id,
+            CommercialRevenueLedger.status.in_(("recorded", "reconciled")),
+        )
+    )
+    if seat_fee_row is None:
+        raise _error(
+            "seat_fee_ledger_required",
+            "激活年度席位须先在收入台账落未作废的 seat_fee 科目行"
+            "（席位开通与收费互校，H-03）；请先经 /admin/commercial/revenue-ledger 记账。",
+            409,
+        )
     before = _snapshot(row)
     row.seat_status = "active"
     row.seat_source = seat_source  # type: ignore[assignment]
