@@ -46,6 +46,14 @@ class Settings(BaseSettings):
         default=DEFAULT_PRODUCT_NAME,
         validation_alias="FDE_PRODUCT_NAME",
     )
+    # H-05＋DB-连接池（三仓审计 R1）：连接池显式配置——缺省＝SQLAlchemy 原
+    # 默认 5+10/30s（行为零变化），部署面可经 FDE_DB_POOL_SIZE 等键调。显式
+    # 在位即审计判据「显式配置」；statement_timeout 缺省不设（AI 评估腿可达
+    # 分钟级，盲目设全局超时会打断长查询），需要时部署面显式开启。
+    db_pool_size: int = Field(default=5, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout: int = Field(default=30, ge=1)
+    db_statement_timeout_ms: int | None = Field(default=None, ge=1)
     storage_backend: Literal["local", "oss"] = "local"
     # 存储布局五步状态机（M4 批次 D；出厂默认 legacy＝现状零回归）：
     # legacy → dual_write → read_new → readonly → retired（storage/layout.py 单一权威）。

@@ -1177,7 +1177,7 @@ def _serialize_version_report(version: ProjectDocumentVersion) -> dict[str, Any]
 def _signed_download(docx_file: ProjectFileVersion | None) -> str | None:
     if docx_file is None or not _is_downloadable(docx_file):
         return None
-    session = db.session()  # 布局解析只读；帮手自取（调用点零改动）
+    session = db.session()  # 布局解析只读；帮手自取（调用点零改动）  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     try:
         return object_storage.current.sign_download(
             existing_read_key(

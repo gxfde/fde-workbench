@@ -1574,7 +1574,7 @@ def set_artifact_reviewed(*, actor: User, run_id: str, artifact_id: str, reviewe
     """
     from datetime import UTC, datetime
 
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     with session.begin():
         run = session.get(AgentRun, run_id)
         if run is None:

@@ -66,7 +66,7 @@ def list_skill_center(*, user: User, scope: str | None = None) -> dict[str, Any]
     `scope` 可选过滤（`public` / `personal`）；非法值不报错，按未知即空处理
     并如实返回空列表——不猜、不放宽。
     """
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     pairs = _visible_skills(session, user)
     if scope in {"public", "personal"}:
         pairs = [(skill, version) for skill, version in pairs if skill.scope == scope]
@@ -101,7 +101,7 @@ def get_skill_document(*, user: User, skill_id: str) -> dict[str, Any]:
 
     权限同列表面：不可见即 404（不区分「不存在」与「无权」，避免探测）。
     """
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     row = next(
         (
             (skill, version)

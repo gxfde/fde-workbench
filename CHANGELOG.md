@@ -2,6 +2,33 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — H-05 会话全局兜底：teardown_appcontext 统一关闭＋池参数显式＋overlays 所有权修复（2026-12-04）
+
+- 三仓审计 R1（中危·资源泄漏）：683 处 `db.session()` 管理存在二类泄漏——325 处赋值式靠人工 `finally` 释放易遗漏，358 处 `with` 外裸露持有无生命周期管理。连接占用池资源，1000+ 请求后线性增长致连接耗尽。
+- 方案（任务书 R1-6）：**不换 `scoped_session`、不改 683 处调用语义** ⇒ 应用上下文退出时 `teardown_appcontext` 兜底关闭所有跟踪会话（重复 close 是 SQLAlchemy no-op，与 333 处既有 `with` 用法零冲突）。
+- **extensions.py** — 会话全局兜底
+  - `Database.session()` 创建时自动登记到 `flask.g._fde_sessions` 列表
+  - `_teardown_sessions` 在 `teardown_appcontext` 钩子中统一关闭（无异常）
+  - **连接归还池实证用 `engine.pool.checkedout()==0`**，非 `is_active`（SQLAlchemy 2.x close() 后仍 True，不是可靠信号）
+- **config.py** — 连接池参数显式化
+  - 新增 4 键：`db_pool_size`/`db_max_overflow`/`db_pool_timeout`/`db_statement_timeout_ms`（FDE_DB_* env）
+  - 缺省值 = SQLAlchemy 原默认（池 5+10, 超时 30s, 无语句级超时）→ **零行为变化**
+  - SQLite 兼容：池参数与连接选项 (statement_timeout) 仅非 SQLite 引擎时应用（NullPool/SingletonThreadPool 不支持）
+- **ai/overlays.py** — 所有权修复
+  - `load_overlays()` 自建会话标记 `owns_session=True`，`finally` 块按所有权判断是否关闭（调用方传入的会话所有权不动）
+  - **审计确认的泄漏点被消除**：会话用后自动关闭
+- **守卫与白名单** — NEW `server/tests/test_audit_h05_session_lifetime.py:_scan_violations()`
+  - AST 扫描：函数内 `= db.session()` 且无 `with`/`close()`/白名单 → 编译期红
+  - 白名单注释：`# session-lifetime: H-05 teardown_appcontext 兜底统一关闭`（含义「由全局兜底管理」）
+  - 本轮 40 处既有裸露赋值已全部加注
+- **测试** — 四 case 双 job 全绿
+  - `test_teardown_closes_tracked_sessions` ← 兜底有效、应用上下文退出后连接归还池
+  - `test_double_close_is_noop` ← with + teardown 双重 close 无冲突
+  - `test_request_connections_do_not_accumulate` ← 1000 请求压测、连接复用无泄漏（线性增长被消除）
+  - `test_load_overlays_closes_its_own_session` ← 自建会话所有权修复、泄漏消除
+- 验证：✅ ruff (F401/F841/B010) ✅ pytest H-05 四 case + storage_contract (62/62) ✅ server-tests (5248+ 通过，0 新失败)
+- 口径不变：零新迁移零路由零表。
+
 ## [未发布] — H-06 回滚路径安全：生产 downgrade 分形态 no-op＋发布回滚 runbook＋独立栈演练（2026-12-03）
 
 - 三仓审计 R1（高危·不可恢复）：`e3f1a2b4c6d8`（users.is_platform_user）的 downgrade 直接删列，而运行期代码 3 处引用（auth/models、orgs/isolation、registration/service）——发布异常执行 `alembic downgrade` 即 `UndefinedColumn` 500，「回滚比不回滚更糟」。2026-12-03 交互式拍板：**①改 no-op ＋ ②runbook 都做**。
@@ -27,6 +54,27 @@
 - NEW `docs/goal-audit-PROGRESS.md`：全量 47 条逐条状态账（`未开始/进行中/已完成/挂账`）＋R1 五项拍板记录（2026-12-03 蔡工交互式选择题，全推荐项：H-01 闸形式=记账人≠负责人＋密码；★批 3 条技术项并入 R1、桌面-令牌留 R6 待推翻 CR-072 专项拍板；H-06=①no-op＋②runbook 都做；H-04 域名=`https://app.fde18.com`）。
 - 本节为纯文档入库：零代码、零迁移、零路由、零口径数字变更；后续每条缺陷收口即在 PROGRESS 与审计对应行补「状态／PR／日期」（不改原判据文字）。
 
+=======
+## [未发布] — H-05 会话全局兜底：teardown_appcontext 统一关闭＋池参数显式＋overlays 所有权修复（2026-12-04）
+
+- 三仓审计 R1（高）：`sessionmaker` 无 `scoped_session`、无 `teardown_appcontext`——683 处 `db.session()` 仅 333 处在 `with` 内，325 处赋值式靠人工 `finally`，漏一处即连接泄漏。修法按任务书 R1-6「**不换 scoped_session、不改调用点**」：`Database.session()` 创建会话即登记到 `flask.g._fde_sessions`，应用上下文退出时由 `teardown_appcontext` 统一 `close()`（重复 close 是 no-op，与 333 处既有 `with db.session()` 用法零冲突）。
+- `ai/overlays.py::load_overlays` 自建会话所有权修复（审计确认的泄漏点）：自建会话读完即在 `finally` 关闭；调用方传入的会话所有权仍归调用方，空表软失败语义（`([], None)`）不变。
+- DB-连接池同批显式化（审计 §九 连接池）：NEW `FDE_DB_POOL_SIZE` / `FDE_DB_MAX_OVERFLOW` / `FDE_DB_POOL_TIMEOUT` / `FDE_DB_STATEMENT_TIMEOUT_MS`——缺省＝SQLAlchemy 原默认 5＋10／30s，**行为零变化**；`statement_timeout` 缺省不设（AI 评估腿可达分钟级，盲目全局超时会打断长查询）。SQLite 默认池不接受三键与 PG `options`，故仅非 `sqlite` 引擎传入；`server/.env.example` 同步补键。
+- 守卫：NEW `server/tests/test_audit_h05_session_lifetime.py`——①AST 扫描「函数内裸 `= db.session()` 且同函数既无 `with` 也无 `close()`」即红（40 处既有形态先加 `# session-lifetime:` 白名单注释再开闸，注释含义＝由 H-05 全局兜底关闭）；②teardown 后连接归还池（断言用 `engine.pool.checkedout() == 0`——SQLAlchemy 2.x `close()` 后 `is_active` 仍为 `True`，不是可靠信号）；③`with` 用法与兜底零冲突（重复 close no-op）；④1000 次请求往返连接不随请求线性增长；⑤overlays 自建会话已归还连接。变异（摘登记/摘 teardown）真红→字节级还原复绿。
+- 口径不变：零迁移、零路由、零表（59 蓝图 579 路由 106 迁移单头 `a7c9e1f3b5d7` 不变）。
+
+## [未发布] — H-01 回款写入口双闸：非负责人＋二次密码＋应收上限（2026-12-03）
+
+- 三仓审计 R1 首条（资损级）：回款额写入口此前只校 `can_manage`——不要求二次密码、不校应收上限，项目负责人单人即可改大改小已收金额。2026-12-03 交互式拍板②落地：**记账人 ≠ 项目负责人 ＋ 密码**。
+- NEW `server/src/fde_api/auth/confirm.py::require_password_confirm`：高风险写密码确认单点原语——限流复用 `auth/confirm_throttle`（CR-047：同 key、5 次/15 分钟，缺限流即给密码爆破开口）；`commercial/` 下既有内联实现本轮不动（任务书 R1-1 边界），新增消费方一律走本原语。
+- `payment_service.update_payment` 回款写面（`received_amount` / `received_at`，含到账日补录的全额自动回填分支）加双人控制闸：项目负责人本人提交 403 `receipt_recorder_conflict`；其余 can_manage 主体须携带 `confirm_password`（缺参 400／错码 403／超限 429）。到期日与发票号编辑不属回款写面，不设闸。
+- 应收上限 `_receipt_ceiling`：`0 < received_amount <= payments.amount`（`amount=0` 占位里程碑拒收任何非 0 回款，422 `receipt_exceeds_contract` 写死在代码里）；NaN/Infinity 与 1000 万硬顶仍由 `_positive_amount` 前置拦截。
+- `payment_updated` 事件补 `received_amount_before`（`received_amount` 保持 after 值形状，消费面零破坏）——审计判据「事件含 before/after」。
+- 桌面 `CommercialBoard`：负责人不渲染实收/密码输入（提示「回款由非负责人登记（双人控制）」，服务端同闸兜底 403）；非负责人回填须填当前账号密码（未填禁用提交）；发票号/到期日编辑不受闸。
+- `scripts/commercial-smoke.py` 第 9 步补 `confirm_password`（盲审 P1：漏迁移会让商业冒烟链撞新闸 400）。
+- 测试：NEW `server/tests/test_payment_receipt_gate.py` 11 例（403 双人控制含 admin 兼任负责人边界／密码三态／超限 422 库值未变／0 元行／事件 before-after／限流 429／received_at-only 成功回填）；`test_dispatch_p0_r2.py`、`test_dispatch_publish_receipts.py` 既有回款调用按新契约迁移（补密码或换非负责人主体）；桌面 3 例；闸与上限两处变异全红后字节级还原复绿；盲审（零历史子代理只读 diff）无 P0，P1/P2 全数处置或留痕。
+
+>>>>>>> bd7ba6f9 (fix(audit): H-05 会话全局兜底——teardown_appcontext 统一关闭＋池参数显式＋overlays 所有权修复（三仓审计 R1）)
 ## [未发布] — 注册管理员通知补强：三态行为钉＋正文带注册方邮箱（2026-12-03）
 
 - 补齐 PR #626（管理员邮件通知）审查的四项缺口。另经源码核实，SMTP 的连接与 TLS 异常已转换为 `MailingServiceError`，由通知函数捕获并返回 `{"status":"failed"}`；这条异常路径不另改。
@@ -3899,6 +3947,7 @@ pytest **1994 收集 = 1988 passed + 6 skipped**（+8）／vitest **828**（不�
 当前仅配置 macOS Apple Silicon（arm64）DMG 构建；没有 Windows 客户端。此版本是源码发布，不附带已签名、公证的安装包。公开部署前请更换首次登录密码和所有示例密钥，并阅读 README 的生产部署与安全说明。
 
 本产品采用 vibe coding 方式开发；商用或处理真实数据前，应由部署者独立完成代码、安全、合规及业务适用性核验。
+<<<<<<< HEAD
 <<<<<<< HEAD
 ## [未发布] — 派单域平台侧判定收口：角色 ∧ 平台身份（定向审计现役 P0-1，2026-12-03）
 
@@ -27241,6 +27290,8 @@ pytest **1994 收集 = 1988 passed + 6 skipped**（+8）／vitest **828**（不�
 当前仅配置 macOS Apple Silicon（arm64）DMG 构建；没有 Windows 客户端。此版本是源码发布，不附带已签名、公证的安装包。公开部署前请更换首次登录密码和所有示例密钥，并阅读 README 的生产部署与安全说明。
 
 本产品采用 vibe coding 方式开发；商用或处理真实数据前，应由部署者独立完成代码、安全、合规及业务适用性核验。
+=======
+>>>>>>> bd7ba6f9 (fix(audit): H-05 会话全局兜底——teardown_appcontext 统一关闭＋池参数显式＋overlays 所有权修复（三仓审计 R1）)
 ## [未发布] — 三仓审计底稿与全量收口任务书 v3 入库＋R1 进度账开账（2026-12-03）
 
 - 审计底稿入库：`docs/audit/三仓基线审计-代码架构风险与获客转化链路-2026-12-03.md`（v2.1，47 条缺陷：§〇 六条高危 `H-01`–`H-06` ＋ §二–§九 逐条 file:line 证据）。此前该档只存在于工作区未跟踪，任务书与进度账引用它却无从可考。

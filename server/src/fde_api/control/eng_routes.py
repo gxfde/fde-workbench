@@ -73,7 +73,7 @@ def _eng_secret() -> str:
 
 def _marks_repo() -> Any:
     """eng_token_marks 的 SQLAlchemy 访问面（eng_console.MarksRepo 协议）。"""
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
 
     class _Repo:
         def get(self, key: str) -> dict[str, Any] | None:
@@ -154,7 +154,7 @@ def require_eng(*, write: bool = False) -> Callable:
                     raise eng_console.EngConsoleError(
                         "malformed", "工程台访问凭证无效，请向交付团队索取新的访问链接。"
                     )
-                user = db.session().get(User, str(claims.get("uid") or ""))
+                user = db.session().get(User, str(claims.get("uid") or ""))  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
                 if user is None or not user.is_active:
                     raise eng_console.EngConsoleError(
                         "revoked", "工程台授权已被回收，请向交付团队索取新的访问链接。"
@@ -350,7 +350,7 @@ def eng_overview():
     from fde_api.agents.models import AgentRun
 
     user = g.eng_user
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     runs = (
         session.scalars(
             select(AgentRun)
@@ -415,7 +415,7 @@ def eng_run_detail(run_id: str):
         agents_service.get_run_detail(actor=g.eng_user, run_id=run_id)
     except (ControlServiceError, _AgentsError) as error:
         return _eng_error(error)
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     run = session.scalars(
         select(AgentRun)
         .join(Project, AgentRun.project_id == Project.id)

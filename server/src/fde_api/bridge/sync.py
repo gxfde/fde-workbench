@@ -177,7 +177,7 @@ def apply_snapshot(payload: dict[str, Any], trigger: str) -> dict[str, Any]:
     过去方向不钳（只会更早触发 stale，无害方向，且钳过去会伪造 manual_reproject
     重放旧快照的新鲜度）。宿主钟偏移超容差记入 summary 供运维定位。"""
     captured = _parse_captured_at(payload)
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     # 串行化投影：gunicorn 2 workers 下 4h 采集与手动「重新投影」并发时，
     # check-then-insert 会双双 INSERT 撞 uq_bridge_engagements_slug（500）。
     # 事务级 advisory lock 让同 slug 集的投影完全串行，也顺带关掉
@@ -246,14 +246,14 @@ def apply_snapshot(payload: dict[str, Any], trigger: str) -> dict[str, Any]:
         raise exc
     except Exception as exc:  # noqa: BLE001 —— 失败也要落一行日志再上抛
         session.rollback()
-        failed = db.session()
+        failed = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
         failed.add(BridgeSyncRun(trigger=trigger, ok=False, error=str(exc)[:2000], started_at=_utcnow()))
         failed.commit()
         raise BridgeSyncError(f"snapshot apply failed: {exc}") from exc
 
     # ② 标记成功（视图算 vanished/orphan 依赖「最近一次成功 run」，必须先落 ok）
     run_id = run.id
-    mark = db.session()
+    mark = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     mark.get(BridgeSyncRun, run_id).ok = True
     mark.get(BridgeSyncRun, run_id).finished_at = _utcnow()
     mark.commit()
@@ -273,7 +273,7 @@ def apply_snapshot(payload: dict[str, Any], trigger: str) -> dict[str, Any]:
     # 这是运维定位面：「为什么全场 stale」→ 看本键即知是宿主钟漂了多大。
     if abs(captured_at_skew_seconds) > CAPTURED_AT_SKEW_TOLERANCE_SECONDS:
         summary["captured_at_skew_seconds"] = int(captured_at_skew_seconds)
-    finish = db.session()
+    finish = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     finish.get(BridgeSyncRun, run_id).summary = summary
     # 采集每 4h 存全量 payload（50 文件名 × 200 目录），只留最近 200 行防膨胀
     keep_ids = list(
@@ -289,7 +289,7 @@ def apply_snapshot(payload: dict[str, Any], trigger: str) -> dict[str, Any]:
 
 def reproject_last() -> dict[str, Any]:
     """手动重投影：重放最近一次成功采集的原始快照（不触发宿主采集）。"""
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     run_id, payload = _last_successful_payload(session)
     if payload is None:
         raise BridgeSyncError("no successful snapshot to reproject")
@@ -298,7 +298,7 @@ def reproject_last() -> dict[str, Any]:
 
 def engagement_view() -> dict[str, Any]:
     """双轨状态一屏看的后端视图：bridge 行 + 项目指针审计 + flags。"""
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     rows = session.scalars(select(BridgeEngagement).order_by(BridgeEngagement.slug)).all()
     _, last_payload = _last_successful_payload(session)
     openfde_live: set[str] = set()
@@ -395,7 +395,7 @@ def engagement_view() -> dict[str, Any]:
 
 def delete_projection(slug: str) -> None:
     """清投影：只删 bridge 行，绝不动真相文件。文件仍存活的拒绝删（下一轮采集会复活）。"""
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     session.execute(text("SELECT pg_advisory_xact_lock(hashtext('fde_bridge_apply'))"))
     row = session.scalar(select(BridgeEngagement).where(BridgeEngagement.slug == slug))
     if row is None:
@@ -410,7 +410,7 @@ def delete_projection(slug: str) -> None:
 
 
 def recent_runs(limit: int = 5) -> list[dict[str, Any]]:
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     runs = session.scalars(
         select(BridgeSyncRun).order_by(BridgeSyncRun.started_at.desc()).limit(limit)
     ).all()

@@ -141,7 +141,7 @@ def submit_discovery_candidates(
 ) -> dict[str, Any]:
     """discovery 输出 → 六件套候选 → 直提 POST /change-sets（WP4④ / D17）。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     project = _load_accessible_project(session, actor, project_id)
     if not project_access(actor, project).can_manage:
         raise BindingError("forbidden", status=403, code="forbidden")

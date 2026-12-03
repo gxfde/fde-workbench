@@ -276,7 +276,7 @@ def _pending_upgrades(session: Any, binding_id: str) -> list[dict[str, Any]]:
 
 def list_bindings(*, actor: User, project_id: str) -> list[dict[str, Any]]:
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     _load_accessible_project(session, actor, project_id)
     bindings = session.scalars(
         select(ProjectOntologyBinding)
@@ -302,7 +302,7 @@ def create_binding(*, actor: User, project_id: str, payload: dict[str, Any]) -> 
         raise BindingError(
             f"binding_role must be one of {BINDING_ROLES}", code="invalid_request"
         )
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     try:
         with session.begin():
             project = _load_accessible_project(session, actor, project_id)
@@ -367,7 +367,7 @@ def propose_upgrade(
             "diff_summary and source_change_set_id are required for upgrade review (§5.2)",
             code="invalid_request",
         )
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     try:
         with session.begin():
             project = _load_accessible_project(session, actor, project_id)
@@ -449,7 +449,7 @@ def approve_upgrade(
         raise BindingError("decision must be approved|rejected", code="invalid_request")
     # D16：批注入参形状校验先于一切（零写入、零出站）
     validated = _validated_annotation(annotation) if annotation is not None else None
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     try:
         with session.begin():
             project = _load_accessible_project(session, actor, project_id)
@@ -626,7 +626,7 @@ def check_binding_grounding(
     object_type_key = str(payload.get("object_type_key", "")).strip()
     if not object_type_key:
         raise BindingError("object_type_key is required", code="invalid_request")
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     return _translate_runtime_call(
@@ -651,7 +651,7 @@ def get_binding_lineage(
 ) -> dict[str, Any]:
     """D21 / WP4③：只读查询项目已固定本体版本的双层血缘（强制 pinned_version_id）。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     clean_ot = object_type.strip() if isinstance(object_type, str) and object_type.strip() else None
@@ -685,7 +685,7 @@ def run_binding_logic(
     请求体伪造的 pinned_version_id / org_id 一律忽略（S-13/D10 服务端注入，D26）。
     """
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     input_payload = payload.get("input")
@@ -714,7 +714,7 @@ def propose_binding_action(
 ) -> dict[str, Any]:
     """D25/D28 / 条 5：提议受控动作（runtime 默认 dry-run 出 dry_run_result，零副作用）。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     input_payload = payload.get("input")
@@ -750,7 +750,7 @@ def approve_binding_action(
     角色异人」。两侧都认同一份授权事实——角色真身只在 Workbench 一处。
     """
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     role = str(payload.get("role", ""))
@@ -785,7 +785,7 @@ def get_binding_action(
 ) -> dict[str, Any]:
     """D28：只读查询 ActionRequest 状态机当前态 + 审批留痕。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     return _translate_runtime_call(
@@ -814,7 +814,7 @@ def dry_validate_binding_candidate(
     审计归属 AF1 工程台审计面设计挂账）。violations/conflict 为 200 结果。
     """
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     proposed_json = payload.get("proposed_json")
@@ -848,7 +848,7 @@ def execute_binding_action(
 ) -> dict[str, Any]:
     """D28 / 条 6：执行代理（仅 approved 可执行——runtime 强制；MCP 执行档走强授权面）。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     org_id, binding = _load_active_binding_for_project(session, actor, project_id, binding_id)
     client = client_from_settings()
     request_id = str(payload.get("request_id", ""))
@@ -894,7 +894,7 @@ def issue_trustboard_delivery_link(*, actor: User, project_id: str) -> dict[str,
     - 每次调用换一枚**新**链接（交付链接一次性消费：换设备/浏览器须重新签发）。
     """
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     project = _load_accessible_project(session, actor, project_id)
     org_id = _project_org(project)
     binding = session.scalars(
@@ -960,7 +960,7 @@ def granted_ontology_roles(session: Any, *, project_id: str, user_id: str) -> tu
 def list_ontology_roles(*, actor: User, project_id: str) -> list[dict[str, Any]]:
     """列出项目上的本体审批角色授予（读面，项目访问权闸）。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     _load_accessible_project(session, actor, project_id)
     rows = session.scalars(
         select(ProjectOntologyRole)
@@ -996,7 +996,7 @@ def grant_ontology_roles(
             )
         if role not in normalized:
             normalized.append(role)
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     try:
         with session.begin():
             project = _load_accessible_project(session, actor, project_id)
@@ -1047,7 +1047,7 @@ def revoke_ontology_role(
         raise BindingError(
             f"role must be one of {ONTOLOGY_APPROVAL_ROLES}", code="invalid_request"
         )
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     try:
         with session.begin():
             _load_accessible_project(session, actor, project_id)

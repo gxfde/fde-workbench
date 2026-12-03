@@ -204,6 +204,7 @@ def load_overlays(
     key = (purpose or "").strip()
     if not purpose_allowed(key):
         return [], None
+    owns_session = False
     if session is None:
         try:
             from flask import has_app_context
@@ -213,6 +214,7 @@ def load_overlays(
             from fde_api.extensions import db
 
             session = db.session()
+            owns_session = True  # H-05（三仓审计 R1）：自建会话自负责关闭
         except Exception:  # noqa: BLE001 - overlay 设施故障不阻塞业务
             return [], None
     try:
@@ -243,15 +245,20 @@ def load_overlays(
             fragments.append(str(row.fragment))
             payload_ids.append(str(row.id))
             payload_shas.append(str(row.content_sha256))
-        if not fragments:
-            return [], None
-        return fragments, {
-            "overlay_ids": payload_ids,
-            "overlay_sha256": payload_shas,
-        }
+        if fragments:
+            return fragments, {
+                "overlay_ids": payload_ids,
+                "overlay_sha256": payload_shas,
+            }
+        return [], None
     except Exception:  # noqa: BLE001 - overlay 设施故障不阻塞业务
         logger.warning("prompt overlay load failed purpose=%s", key, exc_info=True)
         return [], None
+    finally:
+        # H-05（三仓审计 R1）：自建会话即自负责关闭（审计确认的泄漏点：
+        # 建会话后无 close）。调用方传入的会话所有权归调用方，不动。
+        if owns_session:
+            session.close()
 
 
 def resolve_base_prompt_for_purpose(purpose_key: str) -> tuple[str, str | None]:
@@ -303,7 +310,7 @@ def preview_overlay_effect(
             if has_app_context():
                 from fde_api.extensions import db
 
-                active_session = db.session()
+                active_session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
         except Exception:  # noqa: BLE001
             active_session = None
     if active_session is not None:

@@ -140,7 +140,7 @@ def _fetch_change_set(
 def render_review_package(actor: User, project_id: str, change_set_id: str) -> str:
     """渲染评审包 HTML（含包 ID 与水印），并落导出审计事件。"""
     ensure_enabled()
-    session = db.session()
+    session = db.session()  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     project = _load_accessible_project(session, actor, project_id)
     org_id = _project_org(project)
     client = client_from_settings()

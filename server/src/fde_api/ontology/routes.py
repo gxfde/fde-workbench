@@ -287,7 +287,7 @@ def _current_settings():
 @ontology_blueprint.post('/evidence-packs/export')
 @require_auth
 def export_project_evidence_pack(project_id: str):
-    data = export_evidence_pack(
+    data = export_evidence_pack(  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
         session=db.session(),
         actor=g.current_user,
         project_id=project_id,
@@ -300,7 +300,7 @@ def export_project_evidence_pack(project_id: str):
 @require_auth
 def import_project_annotation_receipt(project_id: str):
     payload = request.get_json(silent=True)
-    data = import_annotation_receipt(
+    data = import_annotation_receipt(  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
         session=db.session(),
         actor=g.current_user,
         project_id=project_id,
@@ -327,7 +327,7 @@ def get_upgrade_blast_radius(project_id: str):
 def promote_project_glossary(project_id: str):
     payload = request.get_json(silent=True)
     term_ids = (payload or {}).get("term_ids") or []
-    data = promote_glossary_terms(
+    data = promote_glossary_terms(  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
         session=db.session(), actor=g.current_user, project_id=project_id,
         term_ids=term_ids,
     )
@@ -337,7 +337,7 @@ def promote_project_glossary(project_id: str):
 @ontology_blueprint.get('/glossary/promoted')
 @require_auth
 def list_project_promoted_terms(project_id: str):
-    data = list_promoted_terms(session=db.session(), actor=g.current_user, project_id=project_id)
+    data = list_promoted_terms(session=db.session(), actor=g.current_user, project_id=project_id)  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     return jsonify({'data': data, 'error': None})
 
 

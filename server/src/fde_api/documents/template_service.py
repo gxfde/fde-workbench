@@ -523,7 +523,7 @@ def _store_template_docx(
     version_number: int,
     docx_bytes: bytes,
 ) -> dict[str, Any]:
-    session = db.session()  # 布局解析只读；帮手自取（调用点零改动）
+    session = db.session()  # 布局解析只读；帮手自取（调用点零改动）  # session-lifetime: H-05 teardown_appcontext 兜底统一关闭
     filename = f"{document_type}-v{version_number}{DOCX_EXTENSION}"
     safe = safe_filename(filename)
     storage_key = (
