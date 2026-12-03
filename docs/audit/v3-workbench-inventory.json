@@ -1,10 +1,10 @@
 {
- "route_count": 578,
+ "route_count": 579,
  "blueprint_count": 59,
  "table_count": 173,
- "revision_count": 105,
+ "revision_count": 106,
  "heads": [
-  "e3f1a2b4c6d8"
+  "a7c9e1f3b5d7"
  ],
  "roots": [
   "ebb003a5c3a8"
@@ -90,6 +90,14 @@
    "down_revision": "e5c9f2a7d4b6",
    "create_tables": [],
    "add_column_tables": []
+  },
+  "a7c9e1f3b5d7": {
+   "file": "a7c9e1f3b5d7_audit_h02_ledger_idempotency.py",
+   "down_revision": "e3f1a2b4c6d8",
+   "create_tables": [],
+   "add_column_tables": [
+    "commercial_revenue_ledger"
+   ]
   },
   "a7f3c1e9d5b2": {
    "file": "a7f3c1e9d5b2_presurvey_intake.py",

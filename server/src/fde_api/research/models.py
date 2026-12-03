@@ -154,8 +154,15 @@ class TemplateResearchField(Base, TimestampMixin):
 class ProjectResearchSubject(Base, TimestampMixin, VersionedMixin):
     __tablename__ = "project_research_subjects"
     __table_args__ = (
-        UniqueConstraint(
-            "project_id", "subject_key", name="uq_project_research_subjects_project_key"
+        # ★DB-约束洞（三仓审计 R1）：原全量唯一 (project_id, subject_key) 使
+        # 归档行永久占键、同键无法重建——改为部分唯一（只锁 active 行），
+        # 归档/合并让位后同键可重新立项。
+        Index(
+            "uq_project_research_subjects_project_key_active",
+            "project_id",
+            "subject_key",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
         ),
         UniqueConstraint(
             "project_id", "id", name="uq_project_research_subjects_project_id"

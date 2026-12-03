@@ -40,6 +40,7 @@ from fde_api.commercial.ledger_service import (
     register_split_rule,
     serialize_fee_config,
     serialize_split_rule,
+    void_revenue_entry,
 )
 from fde_api.commercial.quota_service import complete_diagnosis, grant_or_get_quota
 from fde_api.commercial.regional_service import (
@@ -390,7 +391,24 @@ def record_revenue_route():
             project_type=payload.get("project_type"),
             source_uri=payload.get("source_uri"),
             content_hash=payload.get("content_hash"),
+            reversal_of_id=payload.get("reversal_of_id"),
             confirm_password=payload.get("confirm_password"),
+        )
+        return jsonify({"data": data, "error": None})
+
+
+@admin_commercial_blueprint.post("/revenue-ledger/<entry_id>/void")
+@require_auth
+def void_revenue_route(entry_id: str):
+    """作废一条科目行（H-02，三仓审计 R1：admin＋密码＋原因留痕，单向不可复活）。"""
+    payload = _json_payload()
+    with db.session() as session, session.begin():
+        data = void_revenue_entry(
+            session,
+            actor=g.current_user,
+            entry_id=entry_id,
+            reason=payload.get("reason") if payload else None,
+            confirm_password=payload.get("confirm_password") if payload else None,
         )
         return jsonify({"data": data, "error": None})
 

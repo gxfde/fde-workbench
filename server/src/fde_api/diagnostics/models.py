@@ -274,6 +274,15 @@ class LeadDiagnosticClaim(Base, TimestampMixin):
         ),
         # 线索号全局唯一（L-YYYYMMDD-NN）
         UniqueConstraint("ledger_line_no", name="uq_lead_diagnostic_claims_ledger_line_no"),
+        # ★DB-约束洞（三仓审计 R1）：同一线索同时至多一条 pending 认领——
+        # claim_service 的读-判-写窗口并发下可双 pending，DB 部分唯一兜底，
+        # 服务层把 IntegrityError 转译为 409 claim_in_flight。
+        Index(
+            "uq_lead_diagnostic_claims_session_pending",
+            "session_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
         Index("ix_lead_diagnostic_claims_session", "session_id"),
         Index("ix_lead_diagnostic_claims_claimant", "claimant_user_id"),
         Index("ix_lead_diagnostic_claims_status", "status"),

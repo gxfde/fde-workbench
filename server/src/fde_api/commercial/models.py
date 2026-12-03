@@ -690,9 +690,20 @@ class CommercialRevenueLedger(Base, TimestampMixin):
             "OR training_entitlement_id IS NOT NULL OR package_code IS NOT NULL",
             name="ck_commercial_revenue_ledger_association",
         ),
+        # H-02（三仓审计 R1）：幂等唯一键——同一收款×同一名目只许一行（重复
+        # 记账服务层转 409 duplicate_ledger_entry，DB 兜底并发窗口）。部分索引：
+        # payment_id 为空的手工/计费行不受此键约束。
+        Index(
+            "uq_commercial_revenue_ledger_payment_line",
+            "payment_id",
+            "line_item",
+            unique=True,
+            postgresql_where=text("payment_id IS NOT NULL"),
+        ),
         Index("ix_commercial_revenue_ledger_subject", "subject_type", "status"),
         Index("ix_commercial_revenue_ledger_user", "subject_user_id"),
         Index("ix_commercial_revenue_ledger_occurred", "occurred_at"),
+        Index("ix_commercial_revenue_ledger_reversal_of", "reversal_of_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
@@ -748,6 +759,19 @@ class CommercialRevenueLedger(Base, TimestampMixin):
     occurred_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), nullable=False, server_default=UTC_TIMESTAMP_SQL
     )
+    # ── H-02（三仓审计 R1）：冲正与作废留痕 ──
+    # 冲正表达：amount>=0 CHECK 不动——原行 voided（退出合计）＋冲正行同额正数
+    # 指回原行（reversal_of_id），科目账「作废后合计归零可查人」。
+    reversal_of_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("commercial_revenue_ledger.id", ondelete="RESTRICT"),
+    )
+    # 作废留「谁/何时/原因」（审计判据：作废留痕可查人）。
+    voided_by_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    voided_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    void_reason: Mapped[str | None] = mapped_column(String(500))
 
 
 class CommercialCertificationRecord(Base, TimestampMixin):

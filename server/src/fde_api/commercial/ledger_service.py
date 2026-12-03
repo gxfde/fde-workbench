@@ -25,6 +25,7 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from fde_api.auth.models import ROLE_ADMIN, User
@@ -491,8 +492,14 @@ def insert_revenue_entry(
     source_uri: str | None = None,
     content_hash: str | None = None,
     occurred_at: datetime | None = None,
+    reversal_of_id: str | None = None,
 ) -> CommercialRevenueLedger:
-    """写入一条科目行（内部原语；对外写路由一律经 :func:`record_revenue_entry`）。"""
+    """写入一条科目行（内部原语；对外写路由一律经 :func:`record_revenue_entry`）。
+
+    H-02（三仓审计 R1）：``(payment_id, line_item)`` 幂等键（部分唯一，仅约束
+    ``payment_id`` 非空行）——同一收款×同一名目的重复记账在此转 409
+    ``duplicate_ledger_entry``（不吞成 500；DB 约束兜底并发窗口）。
+    """
     entry = CommercialRevenueLedger(
         subject_type=subject_type,
         line_item=line_item,
@@ -516,9 +523,20 @@ def insert_revenue_entry(
         content_hash=content_hash,
         recorded_by_user_id=actor.id,
         occurred_at=occurred_at or datetime.now(timezone.utc),
+        reversal_of_id=reversal_of_id,
     )
     session.add(entry)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as error:
+        if "uq_commercial_revenue_ledger_payment_line" in str(error.orig or error):
+            raise _error(
+                "duplicate_ledger_entry",
+                "同一收款×同一名目的科目行已存在（幂等键拒重复记账）；"
+                "更正请走作废＋冲正流程。",
+                409,
+            ) from error
+        raise
     return entry
 
 
@@ -544,6 +562,7 @@ def record_revenue_entry(
     project_type: object = None,
     source_uri: object = None,
     content_hash: object = None,
+    reversal_of_id: object = None,
     confirm_password: object,
 ) -> dict[str, Any]:
     """记一笔收入科目（admin + 密码确认的高风险写，ADR-003 §2.5）。
@@ -611,6 +630,20 @@ def record_revenue_entry(
 
     uri = _optional_uri(source_uri, "source_uri")
     digest = _require_sha256(content_hash, "content_hash") if content_hash is not None else None
+    # H-02 冲正链：reversal_of_id 只许指向已作废原行（先作废再更正，审计可回溯）。
+    reversal_id = reversal_of_id.strip() if isinstance(reversal_of_id, str) and reversal_of_id.strip() else None
+    if reversal_of_id is not None and reversal_id is None:
+        raise _error("invalid_request", "reversal_of_id 必须是科目行 id 或 null。")
+    if reversal_id is not None:
+        original = session.get(CommercialRevenueLedger, reversal_id)
+        if original is None:
+            raise _error("revenue_entry_not_found", "冲正指向的原科目行不存在。", 404)
+        if original.status != "voided":
+            raise _error(
+                "reversal_requires_voided_original",
+                "冲正行只能指向已作废的原行（先作废原行，再落更正行）。",
+                409,
+            )
     settlement_id = linked["delivery_settlement_id"]
     ledger_payee = payee_user_id if isinstance(payee_user_id, str) else subject_user_id
     if (
@@ -759,6 +792,7 @@ def record_revenue_entry(
         basis=basis or None,
         source_uri=uri,
         content_hash=digest,
+        reversal_of_id=reversal_id,
     )
     if rule is not None:
         entry.split_rule_id = rule.id
@@ -977,6 +1011,69 @@ def reconcile_revenue(
     }
 
 
+def void_revenue_entry(
+    session: Session,
+    *,
+    actor: User,
+    entry_id: str,
+    reason: object,
+    confirm_password: object,
+) -> dict[str, Any]:
+    """作废一条科目行（H-02，三仓审计 R1）：admin＋密码＋留「谁/何时/原因」。
+
+    - 只 ``recorded`` 行可作废：``reconciled`` 已绑定对账事实（须走专门流程）、
+      ``voided`` 是终态（**单向不可复活**，409 ``revenue_entry_already_voided``）；
+    - 作废留痕落在行本身（``voided_by_user_id``/``voided_at``/``void_reason``）
+      并落 ``commercial_revenue_voided`` 事件；
+    - 合计语义：对账汇总口径已筛 ``status != 'voided'``——作废后原行退出合计，
+      科目账「合计归零可查人」；更正金额走
+      :func:`record_revenue_entry`（``reversal_of_id`` 指回原行）落冲正行。
+    """
+    _require_admin(actor)
+    _confirm_password(session, actor, confirm_password)
+    if not isinstance(reason, str) or not reason.strip():
+        raise _error("invalid_request", "void reason 必填（作废须说明原因，留痕可查人）。")
+    row = session.get(CommercialRevenueLedger, entry_id)
+    if row is None:
+        raise _error("revenue_entry_not_found", "科目行不存在。", 404)
+    if row.status == "voided":
+        raise _error(
+            "revenue_entry_already_voided",
+            "科目行已作废（终态不可复活）；更正请另落冲正行。",
+            409,
+        )
+    if row.status != "recorded":
+        raise _error(
+            "revenue_entry_not_voidable",
+            "只有 recorded 行可作废；reconciled 行已绑定对账事实，请先走对账更正流程。",
+            409,
+        )
+    row.status = "voided"
+    row.voided_by_user_id = actor.id
+    row.voided_at = datetime.now(timezone.utc)
+    row.void_reason = reason.strip()[:500]
+    event_target = actor
+    if row.subject_user_id:
+        subject_row = session.get(User, row.subject_user_id)
+        if subject_row is not None:
+            event_target = subject_row
+    record_event(
+        session,
+        actor,
+        "commercial_revenue_voided",
+        event_target,
+        {
+            "request_id": str(uuid4()),
+            "entry_id": row.id,
+            "subject_type": row.subject_type,
+            "line_item": row.line_item,
+            "amount": float(row.amount),
+            "reason": row.void_reason,
+        },
+    )
+    return {"entry": serialize_revenue_entry(row), "changed": True}
+
+
 def serialize_revenue_entry(row: CommercialRevenueLedger) -> dict[str, Any]:
     return {
         "id": row.id,
@@ -987,6 +1084,10 @@ def serialize_revenue_entry(row: CommercialRevenueLedger) -> dict[str, Any]:
         "currency": row.currency,
         "subject_user_id": row.subject_user_id,
         "payee_user_id": row.payee_user_id,
+        "reversal_of_id": row.reversal_of_id,
+        "voided_by_user_id": row.voided_by_user_id,
+        "voided_at": row.voided_at.isoformat() if row.voided_at else None,
+        "void_reason": row.void_reason,
         "associations": {
             "quote_id": row.quote_id,
             "payment_id": row.payment_id,
@@ -1028,4 +1129,5 @@ __all__ = [
     "serialize_fee_config",
     "serialize_revenue_entry",
     "serialize_split_rule",
+    "void_revenue_entry",
 ]

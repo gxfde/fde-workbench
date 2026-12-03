@@ -227,7 +227,20 @@ def create_claim(
             note=note or None,
         )
         session.add(claim)
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError as error:
+            # ★DB-约束洞（三仓审计 R1）：②的读-判-写窗口在并发下可双双通过，
+            # DB 部分唯一 uq_lead_diagnostic_claims_session_pending 兜底，
+            # 这里把唯一冲突转译为与 ② 相同语义的 409（不吞成 500）。
+            session.rollback()
+            if "uq_lead_diagnostic_claims_session_pending" in str(error.orig or error):
+                raise _error(
+                    "claim_in_flight",
+                    "该线索已有一条待裁定的认领申请（并发提交被唯一键拦截）。",
+                    409,
+                ) from error
+            raise
         return claim
 
 
