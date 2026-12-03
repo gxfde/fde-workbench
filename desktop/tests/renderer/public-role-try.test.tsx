@@ -38,7 +38,9 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
 
     // 卡片 4：本地确定性自填演练，零请求并引导跳创业者注册 Tab
     await user.click(screen.getByRole("button", { name: "生成需求摘要与切入建议" }))
-    expect(await screen.findByRole("status")).toHaveTextContent("【示例演示】")
+    const status = await screen.findByRole("status")
+    expect(status).toHaveTextContent("【示例演示】")
+    expect(status).toHaveTextContent("进场前必问（防踩坑确认）")
     expect(screen.getByRole("link", { name: "保存并报备锁客（去注册）" })).toHaveAttribute(
       "href",
       "#register?entry=founder",
@@ -57,6 +59,10 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
 
     await user.click(screen.getByRole("tab", { name: "我是交付者（接单）" }))
     expect(screen.getByText(/¥19,250/)).toBeVisible()
+    expect(screen.getByText(/明确不做（防需求蔓延）/)).toBeVisible()
+    expect(screen.getByText(/验收过关口径/)).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "预览 AI 生成方案与验收表样例" }))
+    expect(await screen.findByRole("status")).toHaveTextContent("验收核对项 #1（标准问答）")
     expect(screen.getByRole("link", { name: "注册并申请入池接单" })).toHaveAttribute(
       "href",
       "#register?entry=deliverer",
