@@ -467,10 +467,12 @@ def send_admin_registration_notice(
     entry = str(registration_data.get("entry") or "unknown")
     username = str(registration_data.get("username") or "")
     state = str(registration_data.get("registration_state") or "")
+    email = str(registration_data.get("email") or "-")
     body = (
         f"{settings.fde_product_name}收到新账号注册通知：\n\n"
         f"- 注册入口：{entry}\n"
         f"- 账号名：{username}\n"
+        f"- 联系邮箱：{email}\n"
         f"- 当前状态：{state}\n"
         f"- 注册编号：{reg_id}\n"
     )

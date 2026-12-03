@@ -2,6 +2,15 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — 注册管理员通知补强：三态行为钉＋正文带注册方邮箱（2026-12-03）
+
+- 补齐 PR #626（管理员邮件通知）审查的四项缺口。另经源码核实，SMTP 的连接与 TLS 异常已转换为 `MailingServiceError`，由通知函数捕获并返回 `{"status":"failed"}`；这条异常路径不另改。
+- NEW `server/tests/test_registration_admin_notice.py` 三态行为钉：**sent**（每单新注册恰发一封，正文含入口/账号名/联系邮箱/状态/编号）、**skipped**（`FDE_REGISTRATION_ADMIN_NOTIFY_EMAIL` 留空＝零通知且验证邮件照发）、**best-effort**（`send_email` 抛 `MailingServiceError` ⇒ 注册仍 201、账号已建、验证邮件不受影响——docstring 承诺首次落测试）。
+- 通知正文补「联系邮箱」行（取注册返回体 `data["email"]`，缺失显示 `-`）——管理员收到通知不再需要查库即可联系注册方。
+- `server/.env.example` 补 `FDE_REGISTRATION_ADMIN_NOTIFY_EMAIL` 键（注释态）——部署面从此键在案可考，不再只存在于交接记录。
+- AGENTS 注册面纪律第④条登记 **2026-12-03 蔡工拍板「注册即活」对 §11-3「不得留空」的覆写**（生产部署态键置空＝四入口通过邮箱验证后直接 active，无前置人工审核；管理员通知在新注册提交后发送。代码缺省不变；原《注册制试用开闸行动清单》档未跟踪故不改原文，由本登记取代）。
+- 口径不变：零迁移零路由零表零蓝图；纯服务端测试与文案改动，桌面零改动不触发重打包。
+
 ## [未发布] — 跨栈 Redis 服务别名根治：compose 唯一主机名＋接管检查器歧义探针（2026-12-03）
 
 - 根治 2026-11-14 本机首发的「跨栈 Redis 服务别名 DNS 轮询」（goal-liveinfra R1 当时按拍板清退孤儿栈消解、根治件未实施；2026-12-03 远端 `app`＋`diag` 两套正式栈重建后复发——实测六个应用容器对名 `redis` 均解析出两个 IP，app 的 worker／scheduler 实连 diag 的 Redis，`fde:health:*` 心跳键只落在 diag 一侧，健康探针在 unhealthy／healthy 间反复误报；原怀疑的「worker 卡死」不成立，当日维护作业 30 毫秒即成功）。修法＝任务书 R1-A 的推广：`compose.yaml` 三处 `FDE_REDIS_URL` 由服务别名 `redis` 改为「本栈项目名」前缀的容器名 `redis://${COMPOSE_PROJECT_NAME}-redis-1:6379/0`——零配置、每栈自动指向自己的 Redis，服务名与 `depends_on` 不变；`docker compose config` 在 `fde-workbench-demo`／`fde-diag`／`fde-workbench` 三个项目名下实渲染逐一核对（三服务各一份）。
