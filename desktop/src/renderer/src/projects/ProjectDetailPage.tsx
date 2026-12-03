@@ -194,7 +194,7 @@ export function ProjectDetailPage({ projectId, tab, solutionId, solutionMode, op
           {tab === "overview" ? <div className="page-stack"><ProjectOverview project={project} canManage={canManage} onProjectChange={handleProjectChange} onRefresh={loadProject} guidanceSlot={<><ProjectGuidanceCard projectId={project.id} canManage={canManage} /><TranscriptDraftsPanel projectId={project.id} canManage={canManage} /><DiscoveryPanel projectId={project.id} canManage={canManage} /></>} /><ProjectGantt projectId={project.id} /></div> : null}
           {tab === "tasks" ? <div className="page-stack"><TaskTable projectId={project.id} initialTasks={project.tasks ?? []} modules={project.modules} members={project.members ?? []} canManage={canManage} onTasksChange={handleTasksChange} /><TestPlansPanel projectId={project.id} canManage={canManage} tasks={project.tasks ?? []} /></div> : null}
           {tab === "gates" ? <GateBoard projectId={project.id} canManage={canManage} /> : null}
-          {tab === "commercial" ? <CommercialBoard projectId={project.id} canManage={canManage} /> : null}
+          {tab === "commercial" ? <CommercialBoard projectId={project.id} canManage={canManage} isLeader={Boolean(user && project && user.id === project.leader_user_id)} /> : null}
           {tab === "management" ? <ProjectManagement project={project} canManage={canManage} onProjectChange={handleProjectChange} onRefresh={loadProject} /> : null}
           {tab === "workflow" ? <WorkflowConsole projectId={project.id} canManage={canManage} isAdmin={user?.role === "admin"} /> : null}
           {tab === "agents" ? <AgentsConsole projectId={project.id} canManage={canManage} /> : null}

@@ -723,11 +723,12 @@ def test_g8_pass_marks_acceptance_and_accrues_settlements(g8_project, db_session
     project_id = g8_project["project_id"]
 
     # ① G4 实收 → 结算草稿（四席位 35/5/20/40）
+    # H-01 闸（2026-12-03）：回款写入口须非负责人＋二次密码——admin 非 leader 可记账。
     update_payment(
         actor=g8_project["admin"],
         project_id=project_id,
         milestone_key="G4",
-        payload={"received_amount": 10000},
+        payload={"received_amount": 10000, "confirm_password": INITIAL_PASSWORD},
     )
     g4_settlement = db_session.scalar(
         select(DeliverySettlement).where(DeliverySettlement.settlement_key == "G4")
@@ -759,7 +760,7 @@ def test_g8_pass_marks_acceptance_and_accrues_settlements(g8_project, db_session
         actor=g8_project["admin"],
         project_id=project_id,
         milestone_key="G8",
-        payload={"received_amount": 10000},
+        payload={"received_amount": 10000, "confirm_password": INITIAL_PASSWORD},
     )
     db_session.expire_all()
     g8_settlement = db_session.scalar(
@@ -788,7 +789,8 @@ def test_g8_receipt_inherits_g4_five_seats(
     admin_client = g8_project["admin_client"]
     project_id = g8_project["project_id"]
     payments_url = f"/api/v1/projects/{project_id}/payments"
-    assert admin_client.post(f"{payments_url}/G4", json={"received_amount": 9000}).status_code == 200
+    # H-01 闸（2026-12-03）：回款写入口须二次密码（admin 非 leader 可记账）。
+    assert admin_client.post(f"{payments_url}/G4", json={"received_amount": 9000, "confirm_password": INITIAL_PASSWORD}).status_code == 200
     package = db_session.scalar(select(DeliveryPackage).where(DeliveryPackage.project_id == project_id))
     advance = db_session.scalar(select(Payment).where(Payment.project_id == project_id, Payment.milestone_key == "G4"))
     version = active_rule_version(db_session)
@@ -806,7 +808,10 @@ def test_g8_receipt_inherits_g4_five_seats(
     db_session.commit()
 
     tail_url = f"{payments_url}/G8"
-    receipt = {"received_amount": 10000, "received_at": date.today().isoformat()}
+    receipt = {"received_amount": 10000, "received_at": date.today().isoformat(), "confirm_password": INITIAL_PASSWORD}
+    # H-01 闸后保留一份无密码变体：空缺闸的「裸回填必拒」子例用它保持原意
+    # （现会先撞回款密码闸，可观察行为同为 400 invalid_request＋库值不变）。
+    receipt_no_password = {"received_amount": 10000, "received_at": date.today().isoformat()}
     if receipt_first:
         assert admin_client.post(tail_url, json=receipt).status_code == 200
 
@@ -844,7 +849,7 @@ def test_g8_receipt_inherits_g4_five_seats(
     db_session.commit()
 
     if missing_province and not receipt_first:
-        denied = admin_client.post(tail_url, json=receipt)
+        denied = admin_client.post(tail_url, json=receipt_no_password)
         assert (denied.status_code, denied.json["error"]["code"]) == (400, "invalid_request")
         db_session.expire_all()
         assert db_session.scalar(select(Payment).where(Payment.project_id == project_id, Payment.milestone_key == "G8")).received_amount is None
@@ -865,7 +870,8 @@ def test_g8_receipt_inherits_g4_five_seats(
         accepted = admin_client.post(tail_url, json={**receipt, "confirm_password": INITIAL_PASSWORD})
         assert accepted.status_code == 200, accepted.json
     assert admin_client.post(tail_url, json=receipt).status_code == 200
-    edit = admin_client.post(tail_url, json={**receipt, "received_amount": 11000})
+    # H-01 应收上限：改动必须在应收额内才能走到计提镜像锁——改到账日表达「已计提后禁改」。
+    edit = admin_client.post(tail_url, json={**receipt, "received_at": (date.today() + timedelta(days=1)).isoformat()})
     assert (edit.status_code, edit.json["error"]["code"]) == (409, "allocation_mirror_protected")
 
     db_session.expire_all()
@@ -902,7 +908,7 @@ def test_g8_inheritance_conflict_rolls_back_receipt(g8_project, db_session):
     admin_client = g8_project["admin_client"]
     project_id = g8_project["project_id"]
     payments_url = f"/api/v1/projects/{project_id}/payments"
-    assert admin_client.post(f"{payments_url}/G4", json={"received_amount": 9000}).status_code == 200
+    assert admin_client.post(f"{payments_url}/G4", json={"received_amount": 9000, "confirm_password": INITIAL_PASSWORD}).status_code == 200
     package = db_session.scalar(select(DeliveryPackage).where(DeliveryPackage.project_id == project_id))
     advance = db_session.scalar(select(Payment).where(Payment.project_id == project_id, Payment.milestone_key == "G4"))
     admin = g8_project["admin"]
@@ -927,7 +933,7 @@ def test_g8_inheritance_conflict_rolls_back_receipt(g8_project, db_session):
     payment_id = payment.id
     event_query = select(OperationEvent.id).where(OperationEvent.target_id.in_((package_id, payment_id, project_id)))
     prior_events = set(db_session.scalars(event_query))
-    result = admin_client.post(f"{payments_url}/G8", json={"received_amount": 10000, "invoice_no": "synthetic-tail"})
+    result = admin_client.post(f"{payments_url}/G8", json={"received_amount": 10000, "invoice_no": "synthetic-tail", "confirm_password": INITIAL_PASSWORD})
     assert (result.status_code, result.json["error"]["code"]) == (409, "late_receipt_allocation_conflict")
 
     db_session.expire_all()
@@ -949,8 +955,8 @@ def test_quoted_b_order_keeps_unallocated_receipts_open_until_admin_allocates(g8
     payments = f"/api/v1/projects/{project_id}/payments"
     book = f"/api/v1/admin/dispatch/projects/{project_id}/settlements"
     for key in ("G4", "G8"):
-        assert admin.post(f"{payments}/{key}", json={"received_amount": 9000}).status_code == 200
-    date_only = admin.post(f"{payments}/G8", json={"received_at": (date.today() - timedelta(days=1)).isoformat()})
+        assert admin.post(f"{payments}/{key}", json={"received_amount": 9000, "confirm_password": INITIAL_PASSWORD}).status_code == 200
+    date_only = admin.post(f"{payments}/G8", json={"received_at": (date.today() - timedelta(days=1)).isoformat(), "confirm_password": INITIAL_PASSWORD})
     assert date_only.status_code == 200, date_only.json
 
     gates = g8_project["gates_url"]

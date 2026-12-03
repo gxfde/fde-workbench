@@ -184,3 +184,93 @@ it("J5b: clampBScore clamps both ends (negative and over-max)", () => {
   expect(clampBScore(Number.NaN, "steady")).toBe(0)
   expect(clampBScore(4, "cold_start")).toBe(4)
 })
+
+// ---------------------------------------------------------------------------
+// H-01（三仓审计 R1）：回款写入口双人控制——负责人不可回填实收；非负责人须密码。
+// ---------------------------------------------------------------------------
+
+function unpaidPayment(): Record<string, unknown> {
+  return {
+    id: "pay-g4",
+    milestone_key: "G4",
+    sow_label: "B 试点 50/50",
+    collects: "预付款",
+    timing: "签约后 5 日",
+    ratio: 0.5,
+    amount: 9000,
+    received_amount: null,
+    due_date: null,
+    received_at: null,
+    invoice_no: null,
+    status: "planned",
+    status_label: "计划",
+    settlement_reason: null,
+    note: "",
+    dunning_level: null,
+    dunning_label: "未到期",
+    overdue: false,
+  }
+}
+
+function renderWithPayment(payment: Record<string, unknown>, isLeader: boolean): void {
+  mocks.apiRequest.mockImplementation(async (path: string) => {
+    if (String(path).endsWith("/quotes")) return { quotes: [] }
+    if (String(path).endsWith("/payments")) {
+      return {
+        payments: [payment],
+        summary: { receivable: payment.amount as number, received: 0, outstanding: payment.amount as number, overdue: 0, dunning_counts: {} },
+      }
+    }
+    return { contracts: [] }
+  })
+  render(<CommercialBoard projectId={PROJECT_ID} canManage isLeader={isLeader} />)
+}
+
+function receiptBodies(): Array<Record<string, unknown>> {
+  return mocks.apiRequest.mock.calls
+    .filter((call) => String(call[0]).endsWith("/payments/G4") && (call[1] as { method?: string })?.method === "POST")
+    .map((call) => (call[1] as { body: Record<string, unknown> }).body)
+}
+
+it("H-01: the project leader cannot fill receipts (dual control renders the handoff hint)", async () => {
+  renderWithPayment(unpaidPayment(), true)
+
+  await screen.findByText("回款由非负责人登记（双人控制），负责人本人不可回填实收。")
+  expect(screen.queryByPlaceholderText("实收金额")).not.toBeInTheDocument()
+  // 到期日/发票号不在回款闸内：负责人仍可编辑
+  expect(screen.getByRole("button", { name: "设到期" })).toBeVisible()
+  expect(screen.getByPlaceholderText("发票号")).toBeVisible()
+})
+
+it("H-01: a non-leader recorder must supply the confirmation password before submitting", async () => {
+  const user = userEvent.setup()
+  renderWithPayment(unpaidPayment(), false)
+
+  const amount = await screen.findByPlaceholderText("实收金额")
+  await user.type(amount, "9000")
+  const submit = screen.getByRole("button", { name: "回填" })
+  // 未填密码：提交按钮保持禁用（前端先拦，服务端 400 兜底）
+  expect(submit).toBeDisabled()
+
+  await user.type(screen.getByLabelText(/当前账号密码/), "InitialPass!234")
+  expect(submit).toBeEnabled()
+  await user.click(submit)
+
+  await waitFor(() => expect(receiptBodies()).toHaveLength(1))
+  expect(receiptBodies()[0]).toEqual({
+    received_amount: 9000,
+    confirm_password: "InitialPass!234",
+  })
+})
+
+it("H-01: invoice-only save keeps working without a receipt password", async () => {
+  const user = userEvent.setup()
+  renderWithPayment(unpaidPayment(), false)
+
+  const invoice = await screen.findByPlaceholderText("发票号")
+  await user.type(invoice, "INV-2026-001")
+  await user.click(screen.getByRole("button", { name: "回填" }))
+
+  await waitFor(() => expect(receiptBodies()).toHaveLength(1))
+  expect(receiptBodies()[0]).toEqual({ invoice_no: "INV-2026-001" })
+})

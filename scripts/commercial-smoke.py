@@ -477,9 +477,14 @@ def main(app=None, settings=None) -> int:
         check("逾期 70 天 → D+60 级", g8["dunning_level"] == "d60")
 
         # ---- 9) 回填 / 开票 ----
+        # H-01 闸（2026-12-03 拍板②）：回款写入口＝非负责人＋二次密码；admin 非 leader 可记账。
         r = client.post(
             f"{base}/payments/G4",
-            json={"received_amount": 11000, "invoice_no": "INV-2026-001"},
+            json={
+                "received_amount": 11000,
+                "invoice_no": "INV-2026-001",
+                "confirm_password": password,
+            },
             headers=admin_headers,
         )
         check("G4 回填已到账", r.status_code == 200 and r.get_json()["data"]["status"] == "received")

@@ -208,24 +208,31 @@ it("records a missing sales invoice on an already received payment without repla
 it("forwards the optional G8 password only on receipt and clears it on cancel, failure or success", async () => {
   const user = userEvent.setup()
   render(<CommercialBoard projectId={PROJECT} canManage />)
-  const password = await screen.findByLabelText(/继承五席空缺时的当前密码/)
+  // H-01（三仓审计 R1）：回款录入密码从「G8 可选继承」升级为「必填二次确认」；
+  // 未填密码时提交按钮禁用（前端先拦，服务端 400 兜底）。
+  await user.type(await screen.findByPlaceholderText("实收金额"), "10000")
+  expect(screen.getByRole("button", { name: "回填" })).toBeDisabled()
+  const password = await screen.findByLabelText(/当前账号密码/)
   await user.type(password, "cancelled-password")
-  await user.type(screen.getByPlaceholderText("实收金额"), "10000")
+  expect(screen.getByRole("button", { name: "回填" })).toBeEnabled()
   await user.click(screen.getByRole("button", { name: "取消尾款回填" }))
   expect(password).toHaveValue("")
   expect(screen.getByPlaceholderText("实收金额")).toHaveValue("")
   expect(auth.apiRequest.mock.calls.some(([path]) => path === RECEIPT_PATH)).toBe(false)
   receiptFailure = true
   await user.type(screen.getByPlaceholderText("实收金额"), "10000")
-  await user.click(screen.getByRole("button", { name: "回填" }))
-  expect(auth.apiRequest).toHaveBeenCalledWith(RECEIPT_PATH, { method: "POST", body: { received_amount: 10000 } })
-  expect(await screen.findByText("空缺继承须校验当前账号密码。")).toBeVisible()
-  receiptFailure = false
-  await user.type(password, "current-password")
+  await user.type(screen.getByLabelText(/当前账号密码/), "current-password")
   await user.click(screen.getByRole("button", { name: "回填" }))
   expect(auth.apiRequest).toHaveBeenCalledWith(RECEIPT_PATH, {
     method: "POST", body: { received_amount: 10000, confirm_password: "current-password" },
   })
-  await waitFor(() => expect(password).not.toBeInTheDocument())
+  expect(await screen.findByText("空缺继承须校验当前账号密码。")).toBeVisible()
+  receiptFailure = false
+  await user.type(screen.getByLabelText(/当前账号密码/), "current-password")
+  await user.click(screen.getByRole("button", { name: "回填" }))
+  expect(auth.apiRequest).toHaveBeenCalledWith(RECEIPT_PATH, {
+    method: "POST", body: { received_amount: 10000, confirm_password: "current-password" },
+  })
+  await waitFor(() => expect(screen.queryByLabelText(/当前账号密码/)).not.toBeInTheDocument())
   expect(auth.apiRequest.mock.calls.filter(([path]) => path === ADMIN_PATH).length).toBeGreaterThanOrEqual(2)
 })

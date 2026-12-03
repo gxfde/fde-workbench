@@ -24,6 +24,7 @@ from typing import Any, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from fde_api.auth.confirm import PasswordConfirmError, require_password_confirm
 from fde_api.auth.models import User
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.extensions import db
@@ -230,6 +231,50 @@ def generate_payment_plan(
         session.close()
 
 
+def _require_receipt_gate(
+    session: Session, actor: User, project: Project, password: object
+) -> None:
+    """H-01（三仓审计 R1）回款写入口双人控制：记账人 ≠ 项目负责人 ＋ 二次密码。
+
+    责任人本人（leader_user_id）不能登记本人项目的回款——钱不由责任人单方
+    录入（2026-12-03 拍板②）；其余 can_manage 主体须携带当前账号密码确认
+    （``auth/confirm`` 单点原语，复用 confirm_throttle 限流，CR-047）。
+    仅覆盖 received_amount / received_at（含到账日补录时的全额自动回填）；
+    due_date / invoice_no 是台账事务性编辑，不属回款额写面。
+    """
+    if actor.id == project.leader_user_id:
+        raise PaymentServiceError(
+            "receipt_recorder_conflict",
+            "回款回填须由非项目负责人操作（双人控制）："
+            "责任人不能登记本人项目的回款，请交由平台侧有记账权主体录入。",
+            403,
+        )
+    try:
+        require_password_confirm(session, actor, password)
+    except PasswordConfirmError as error:
+        raise PaymentServiceError(error.code, error.message, error.status) from error
+
+
+def _receipt_ceiling(row: Payment, amount: Decimal) -> None:
+    """H-01 应收上限：0 <= received_amount <= 该里程碑应收额（payments.amount）。
+
+    _positive_amount 已拦非正数/NaN/Infinity（含 1000 万硬顶），此处叠业务
+    上限；amount=0 的占位里程碑不收任何非 0 回款（写死在代码里，不做成配置）。
+    """
+    if row.amount <= 0:
+        raise PaymentServiceError(
+            "receipt_exceeds_contract",
+            "该里程碑应收额为 0，不接受非 0 回款（占位行请走台账调整）。",
+            422,
+        )
+    if amount > row.amount:
+        raise PaymentServiceError(
+            "receipt_exceeds_contract",
+            f"回款额不能超过该里程碑应收额 {row.amount}。",
+            422,
+        )
+
+
 def update_payment(
     *,
     actor: User,
@@ -246,6 +291,8 @@ def update_payment(
                 session, actor, project_id, manage=True,
                 lock=receipt_requested or "invoice_no" in payload,
             )
+            if receipt_requested:
+                _require_receipt_gate(session, actor, project, payload.get("confirm_password"))
             row = _load_payment(session, project.id, milestone_key)
             previous_receipt = (row.received_amount, row.received_at)
             changes: dict[str, Any] = {}
@@ -272,14 +319,23 @@ def update_payment(
                 if received_at is None and amount is not None:
                     received_at = date.today().isoformat()
                 if amount is not None:
+                    _receipt_ceiling(row, amount)
                     row.received_amount = _money(Decimal(str(amount)))
                     row.received_at = _parse_date(received_at, "received_at")
+                    # H-01 判据：事件含 before/after（received_amount 保持 after
+                    # 值形状不变，新增 _before 键承载改前值，消费方零破坏）。
+                    changes["received_amount_before"] = (
+                        float(previous_receipt[0]) if previous_receipt[0] is not None else None
+                    )
                     changes["received_amount"] = float(row.received_amount)
                     changes["received_at"] = row.received_at.isoformat()
                 elif received_at is not None:
                     row.received_at = _parse_date(received_at, "received_at")
                     if row.received_amount is None:
+                        # 到账日补录视同全额回填（同一写面，事件同样带 before/after）。
                         row.received_amount = row.amount
+                        changes["received_amount_before"] = None
+                        changes["received_amount"] = float(row.received_amount)
                     changes["received_at"] = row.received_at.isoformat()
                 received_touched = True
             if not changes:

@@ -15,7 +15,9 @@ from fde_api.dispatch.settlements import record_receipt_settlements
 from fde_api.projects.payment_service import PaymentServiceError, update_payment
 from fde_api.workbench.models import Payment, Project
 from test_dispatch_p0_r2 import _payment
-from test_dispatch_p0_r3 import _authorized, _context
+from test_dispatch_p0_r3 import _authorized, _context, _user
+
+from conftest import INITIAL_PASSWORD
 
 
 def _settlements(session, package_id):
@@ -78,6 +80,11 @@ def test_b_package_estimate_uses_five_seat_rule(client, db_session, settings):
 
 def test_receipt_amount_change_refuses_accrued_legacy_row(client, db_session, settings):
     admin, _, project, _, _, package = _context(db_session, final_amount="20000")
+    # H-01 闸（2026-12-03）：回款写入口记账人 ≠ 项目负责人＋二次密码——
+    # _context 里 admin 兼 leader，记账须另立非负责人主体。
+    recorder = _user("h01.recorder")
+    db_session.add(recorder)
+    db_session.flush()
     _payment(db_session, project, "G4", "b", amount="9000")
     db_session.commit()
     _authorized(client, settings, admin).post(f"/api/v1/dispatch/packages/{package.id}/publish", json={})
@@ -86,8 +93,9 @@ def test_receipt_amount_change_refuses_accrued_legacy_row(client, db_session, se
     db_session.commit()
 
     with pytest.raises(PaymentServiceError) as error:
-        update_payment(actor=admin, project_id=project.id, milestone_key="G4", payload={
-            "received_amount": 12000, "received_at": "2026-11-01",
+        update_payment(actor=recorder, project_id=project.id, milestone_key="G4", payload={
+            "received_amount": 9000, "received_at": "2026-11-01",
+            "confirm_password": INITIAL_PASSWORD,
         })
     assert error.value.code == "allocation_mirror_protected"
     db_session.rollback()
@@ -98,16 +106,22 @@ def test_receipt_amount_change_refuses_accrued_legacy_row(client, db_session, se
 @pytest.mark.parametrize("publish_first", [False, True])
 def test_publish_and_receipt_agree_across_transactions(app, db_session, engine, publish_first):
     admin, _, project, _, _, package = _context(db_session)
+    # H-01 闸：记账人 ≠ leader（_context 中 admin 兼 leader）⇒ 收款腿换非负责人主体。
+    recorder = _user("h01.recorder")
+    db_session.add(recorder)
+    db_session.flush()
     payment = _payment(db_session, project, "G4", "b", received=False)
-    admin_id, project_id, package_id, payment_id = admin.id, project.id, package.id, payment.id
+    admin_id, recorder_id = admin.id, recorder.id
+    project_id, package_id, payment_id = project.id, package.id, payment.id
     db_session.commit()
 
     def run_second():
         with app.app_context(), Session(engine) as session, session.begin():
-            actor = session.get(User, admin_id)
+            actor = session.get(User, recorder_id)
             if publish_first:
                 update_payment(actor=actor, project_id=project_id, milestone_key="G4", payload={
                     "received_amount": 9000, "received_at": "2026-10-31",
+                    "confirm_password": INITIAL_PASSWORD,
                 })
             else:
                 publish_package(session, actor=actor, package_id=package_id)

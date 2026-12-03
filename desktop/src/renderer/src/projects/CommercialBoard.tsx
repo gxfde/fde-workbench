@@ -113,6 +113,8 @@ interface ContractDto {
 interface CommercialBoardProps {
   projectId: string
   canManage: boolean
+  /** H-01 双人控制：当前登录人是否项目负责人（负责人本人不可回填实收）。 */
+  isLeader?: boolean
 }
 
 // J4：档内偏离「×1.40 档内升级」是唯一触发 C 分支的档位——收敛为单一常量，
@@ -180,7 +182,7 @@ function errorText(caught: unknown): string {
   return String(caught)
 }
 
-export function CommercialBoard({ projectId, canManage }: CommercialBoardProps) {
+export function CommercialBoard({ projectId, canManage, isLeader = false }: CommercialBoardProps) {
   const { apiRequest, user } = useAuth()
   const isAdmin = user?.role === "admin"
   const [settlementRefresh, setSettlementRefresh] = useState(0)
@@ -371,7 +373,7 @@ export function CommercialBoard({ projectId, canManage }: CommercialBoardProps) 
           </thead>
           <tbody>
             {(board?.payments ?? []).map((payment) => (
-              <PaymentRow key={payment.id} payment={payment} canManage={canManage} isAdmin={isAdmin} post={post} mutate={mutate} recordReceipt={recordReceipt} />
+              <PaymentRow key={payment.id} payment={payment} canManage={canManage} isAdmin={isAdmin} isLeader={isLeader} post={post} mutate={mutate} recordReceipt={recordReceipt} />
             ))}
             {(board?.payments ?? []).length === 0 ? (
               <tr>
@@ -829,6 +831,7 @@ function PaymentRow({
   payment,
   canManage,
   isAdmin,
+  isLeader,
   post,
   mutate,
   recordReceipt,
@@ -836,6 +839,7 @@ function PaymentRow({
   payment: PaymentDto
   canManage: boolean
   isAdmin: boolean
+  isLeader: boolean
   post: Post
   mutate: Mutate
   recordReceipt: (milestone: string, body: object) => Promise<void>
@@ -845,6 +849,9 @@ function PaymentRow({
   const [invoiceNo, setInvoiceNo] = useState(payment.invoice_no ?? "")
   const [receiptPassword, setReceiptPassword] = useState("")
   const canConfirmInheritance = isAdmin && payment.milestone_key === "G8"
+  // H-01 双人控制（2026-12-03 拍板②）：回款录入＝非负责人＋二次密码。
+  // 负责人本人不渲染实收/密码输入（服务端同闸兜底 403）；到期日/发票号照旧可编辑。
+  const receiptLocked = isLeader
   const paymentPath = `/payments/${encodeURIComponent(payment.milestone_key)}`
   // S1/F1：设到期是本地写操作，护栏挂在实际渲染按钮的子组件作用域内。
   const action = useAsyncAction()
@@ -901,10 +908,14 @@ function PaymentRow({
               >
                 {action.busyKey === `due:${payment.milestone_key}` ? "处理中…" : "设到期"}
               </button>
-              <input placeholder="实收金额" value={received} onChange={(e) => setReceived(e.target.value)} />
+              {receiptLocked ? (
+                <div className="supporting-copy">回款由非负责人登记（双人控制），负责人本人不可回填实收。</div>
+              ) : (
+                <input placeholder="实收金额" value={received} onChange={(e) => setReceived(e.target.value)} />
+              )}
               <input placeholder="发票号" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
-              {canConfirmInheritance ? <label>
-                继承五席空缺时的当前密码（按需填写）
+              {!receiptLocked ? <label>
+                当前账号密码（回款录入二次确认{canConfirmInheritance ? "；G8 同时用于五席空缺继承确认" : ""}）
                 <input type="password" autoComplete="current-password" maxLength={1024}
                   value={receiptPassword} disabled={action.isBusy}
                   onChange={(event) => setReceiptPassword(event.target.value)} />
@@ -912,15 +923,15 @@ function PaymentRow({
               <button
                 type="button"
                 className="primary-button compact"
-                disabled={action.isBusy || (!received && !invoiceNo)}
+                disabled={action.isBusy || (!received && !invoiceNo) || (Boolean(received) && !receiptLocked && !receiptPassword)}
                 onClick={() => void action.run("receipt", () => mutate(async () => {
                   const body = {
-                    ...(received ? { received_amount: parsePositive(received, "实收金额") } : {}),
+                    ...(received && !receiptLocked ? { received_amount: parsePositive(received, "实收金额") } : {}),
                     ...(invoiceNo ? { invoice_no: invoiceNo } : {}),
-                    ...(canConfirmInheritance && received && receiptPassword ? { confirm_password: receiptPassword } : {}),
+                    ...(received && !receiptLocked && receiptPassword ? { confirm_password: receiptPassword } : {}),
                   }
                   try {
-                    if (received) await recordReceipt(payment.milestone_key, body)
+                    if (received && !receiptLocked) await recordReceipt(payment.milestone_key, body)
                     else await post(paymentPath, body)
                     setReceived("")
                   } finally {
