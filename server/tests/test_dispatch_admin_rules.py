@@ -101,10 +101,12 @@ def test_activate_unblocks_matching_and_is_idempotent(admin_client, db_session) 
     )
     from fde_api.dispatch.packages import publish_package
 
-    # F 线 T2 起基线行常驻 active ⇒ 降级态先显式退役（§11.1 状态可重建）
-    retire_active_rule_versions(db_session)
+    # F 线 T2 起基线行常驻 active ⇒ 降级态显式构造（§11.1 状态可重建）；
+    # 审计 R2 资金-分账后发布面缺 five_seat 快照会先 422 fail-closed，
+    # 故退役只能在发布完成后进行。
     admin, package = _onsite_package(db_session)
     publish_package(db_session, actor=admin, package_id=package.id)
+    retire_active_rule_versions(db_session)
     good = _user("cr27.noversion", role="fde_engineer")
     _profile(
         db_session,
@@ -128,7 +130,10 @@ def test_activate_unblocks_matching_and_is_idempotent(admin_client, db_session) 
         rule_snapshot={
             "stage_b_weights": {"level": 40, "industry": 30, "sla": 20, "geo_remote": 10},
             "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
-            "seat_shares": {"platform": 35, "region": 5, "city": 20, "delivery": 40},
+            "five_seat": {
+                "platform_share_percent": 30,
+                "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+            },
         },
         effective_at=datetime.now(timezone.utc) - timedelta(days=1),
     )

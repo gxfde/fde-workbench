@@ -72,7 +72,9 @@ from fde_api.workbench.seed import GENERIC_TEMPLATE_KEY, seed_workbench
 from conftest import INITIAL_PASSWORD
 
 SHA256 = hashlib.sha256(b"goal-r2-evidence").hexdigest()
-BASE_SHARES = {"platform": 35, "region": 5, "city": 20, "delivery": 40}
+# 五席位初始基线的四列镜像投影（审计 R2 资金-分账：seat_shares_for 自
+# five_seat 块投影，不再回退旧四席位 35/5/20/40 常量）
+MIRROR_PROJECTION = {"platform": "51", "region": "7", "city": "7", "delivery": "35"}
 # 冷启动档已废止（ADR-011 §3.9 补充拍板 11；F 线 T2）——COLD_SHARES 常量
 # 与冷启动用例随之摘除，废止形态由 test_cold_start_tier_abolished 钉住。
 
@@ -444,6 +446,24 @@ def _settlement_context(db_session, *, with_profile_city: bool = False):
     db_session.add_all([admin, fde])
     if with_profile_city:
         db_session.add(FdeProfile(user_id=fde.id, home_city="深圳"))
+    # 审计 R2（资金-分账）后结算面 fail-closed：每用例 DELETE-all 清库会带走
+    # 迁移种的 T2 基线 ⇒ 本夹具自建 active 规则版本（含 five_seat 块）。
+    db_session.add(
+        DispatchRuleVersion(
+            version_no=1,
+            status="active",
+            rule_snapshot={
+                "stage_b_weights": {"level": 40, "industry": 30, "sla": 20, "geo_remote": 10},
+                "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
+                "five_seat": {
+                    "platform_share_percent": 30,
+                    "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+                },
+            },
+            effective_at=datetime.now(timezone.utc) - timedelta(days=1),
+        )
+    )
+    db_session.flush()
     context = {}
     for sow, keys in (
         ("a", ("G3",)),
@@ -493,37 +513,40 @@ def test_seven_milestones_four_seats_and_cumulative_withholding(db_session):
     assert len(settlements) == 7
 
     by_key = {row.settlement_key: row for row in settlements}
-    # 四席位 35/5/20/40（项目代号两段=无包侧客户城 → 无冷启动例外）
+    # 五席位镜像投影（审计 R2 后）：region=city=10000×70%×10%=700、
+    # delivery=10000×70%×50%=3500、platform=残差 5100（含 lead 席位）
+    # （项目代号两段=无包侧客户城 → 无冷启动例外）
     for key in ("G3", "G4", "G8", "SOW-C M1", "SOW-C M2", "SOW-C M3", "D"):
         row = by_key[key]
         assert row.status == "accrued"
         assert row.base_amount == Decimal("10000")
         assert (row.platform_amount, row.region_amount, row.city_amount, row.delivery_amount) == (
+            Decimal("5100"),
+            Decimal("700"),
+            Decimal("700"),
             Decimal("3500"),
-            Decimal("500"),
-            Decimal("2000"),
-            Decimal("4000"),
         )
         assert (
             row.platform_amount + row.region_amount + row.city_amount + row.delivery_amount
             == row.base_amount
         )
 
-    # §7.4 累计预扣链（计提序 G3→G4→G8→M1→M2→M3→D，同月 5000 减除）
+    # §7.4 累计预扣链（计提序 G3→G4→G8→M1→M2→M3→D，同月 5000 减除；
+    # 交付席位每笔 3500，7 笔累计 24500）
     expected_withholding = {
-        "G3": Decimal("0"),    # 4000×80% − 5000 < 0
-        "G4": Decimal("42"),   # 8000×80% − 5000 = 1400 × 3%
-        "G8": Decimal("96"),
-        "SOW-C M1": Decimal("96"),
-        "SOW-C M2": Decimal("96"),
-        "SOW-C M3": Decimal("96"),
-        "D": Decimal("96"),
+        "G3": Decimal("0"),    # 3500×80% − 5000 < 0
+        "G4": Decimal("18"),   # 7000×80% − 5000 = 600 × 3%
+        "G8": Decimal("84"),   # 10500×80% − 5000 = 3400 × 3% = 102，已扣 18 → 84
+        "SOW-C M1": Decimal("84"),
+        "SOW-C M2": Decimal("84"),
+        "SOW-C M3": Decimal("84"),
+        "D": Decimal("84"),
     }
     for key, expected in expected_withholding.items():
         assert by_key[key].withholding_tax == expected, key
 
     total = sum((row.withholding_tax for row in settlements), Decimal(0))
-    assert total == Decimal("522")  # 28000×80% − 5000 = 17400 × 3%
+    assert total == Decimal("438")  # 24500×80% − 5000 = 14600 × 3%
     assert by_key["D"].acceptance_passed_at is not None
 
 
@@ -545,7 +568,7 @@ def test_cold_start_tier_abolished(db_session):
     db_session.flush()
 
     shares = [seat_shares_for(db_session, package) for package in packages]
-    assert all(s == BASE_SHARES for s in shares)
+    assert all(s == MIRROR_PROJECTION for s in shares)
     assert admin.id and fde.id  # 上下文保活
 
 
@@ -735,7 +758,8 @@ def test_g8_pass_marks_acceptance_and_accrues_settlements(g8_project, db_session
     )
     assert g4_settlement is not None
     assert g4_settlement.status == "draft"
-    assert g4_settlement.delivery_amount == Decimal("4000")
+    # 五席位投影：10000×70%×50% = 3500（审计 R2 后旧 40% 回退废止）
+    assert g4_settlement.delivery_amount == Decimal("3500")
 
     # ② 执行人 admin 提交证据，leader 拍板过门（P0-5 分离 + P0-4 联动）
     revision = _submit_all_evidence(g8_project["admin_client"], g8_project["gates_url"], "G8")
@@ -768,8 +792,8 @@ def test_g8_pass_marks_acceptance_and_accrues_settlements(g8_project, db_session
     )
     assert g8_settlement is not None
     assert g8_settlement.status == "accrued"
-    # 累计 8000×80% − 5000 = 1400 × 3% − 已预扣 0
-    assert g8_settlement.withholding_tax == Decimal("42")
+    # 累计 7000×80% − 5000 = 600 × 3% − 已预扣 0（审计 R2 后交付席位 3500/笔）
+    assert g8_settlement.withholding_tax == Decimal("18")
     g8_payment = db_session.scalar(
         select(Payment).where(Payment.project_id == project_id, Payment.milestone_key == "G8")
     )
@@ -1004,12 +1028,13 @@ def test_dispatch_constants_readonly_via_configuration_api(client, db_session, s
     assert current.status_code == 200
     payload = current.json["data"]
 
-    # 只读节暴露 §6.2/§7.1 全部常数（冷启动档已废止——两键不得回流）
+    # 只读节暴露 §6.2 全部常数（冷启动档已废止——两键不得回流；审计 R2
+    # 资金-分账后旧 seat_shares 键一并摘除，比例只走规则版本快照）
     constants = payload["dispatch_constants"]
     assert constants["response_window_hours"] == 24
     assert constants["appeal_sla_hours"] == 48
     assert constants["weight_public_notice_days"] == 30
-    assert constants["seat_shares"] == BASE_SHARES
+    assert "seat_shares" not in constants
     assert "cold_start_seat_shares" not in constants
     assert "cold_start_first_orders" not in constants
     assert constants["stage_b_weights"] == {
@@ -1087,7 +1112,12 @@ def test_rule_version_notice_window_and_role_guard(db_session):
     assert activate_due_versions(db_session, now=now) == 1
     db_session.refresh(v1)
     assert v1.status == "active"
-    assert (active_rule_snapshot(db_session) or {})["seat_shares"] == BASE_SHARES
+    # 首版快照席位节 = five_seat 块（审计 R2 后 default_rule_snapshot 不再
+    # 投影旧 seat_shares 键；形状与 T2 初始基线一致）
+    assert (active_rule_snapshot(db_session) or {})["five_seat"] == {
+        "platform_share_percent": 30,
+        "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+    }
 
 
 def test_rule_version_switch_keeps_old_offer_on_old_version(db_session):

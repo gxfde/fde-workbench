@@ -206,7 +206,10 @@ def test_rules_route_lists_versions_and_constants(client, db_session, settings, 
             rule_snapshot={
                 "stage_b_weights": {"level": 40, "industry": 30, "sla": 20, "geo_remote": 10},
                 "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
-                "seat_shares": {"platform": 35, "region": 5, "city": 20, "delivery": 40},
+                "five_seat": {
+                    "platform_share_percent": 30,
+                    "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+                },
             },
             effective_at=datetime.now(timezone.utc) - timedelta(days=1),
         )
@@ -218,7 +221,7 @@ def test_rules_route_lists_versions_and_constants(client, db_session, settings, 
     payload = response.json["data"]
     versions = {row["version_no"]: row for row in payload["versions"]}
     assert 1 in versions and versions[1]["status"] == "active"
-    assert versions[1]["rule_snapshot"]["seat_shares"]["delivery"] == 40
+    assert versions[1]["rule_snapshot"]["five_seat"]["pool_shares"]["delivery"] == 50
     # 只读常数节（§6.2）
     assert payload["constants"]["response_window_hours"] == 24
     assert payload["constants"]["top_n"] == 3

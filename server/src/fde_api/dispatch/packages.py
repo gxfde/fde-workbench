@@ -43,9 +43,7 @@ from fde_api.dispatch.settlements import estimate_five_seat_delivery, reconcile_
 from fde_api.simulation.models import RegressionSuite, SimulationScenario
 from fde_api.system_configuration import DISPATCH_CONSTANTS
 from fde_api.workbench.models import (
-    Contract,
     IndustryTemplate,
-    Payment,
     Project,
     ProjectModule,
     Quote,
@@ -432,23 +430,10 @@ def publish_package(
     )
     base = quote.final_amount if quote.final_amount is not None else quote.quote_high
     if base is not None:
-        # B 型包从已登记的 B 合同或收款计划识别，展示发布时估算，结算按实收。
-        b_order = package.sow_type == "b" or (
-            package.sow_type is None and (
-                session.scalar(select(Contract.id).where(
-                    Contract.project_id == project.id, Contract.sow_type == "b",
-                    Contract.signed_at.is_not(None),
-                ).limit(1)) is not None
-                or session.scalar(select(Payment.id).where(
-                    Payment.project_id == project.id, Payment.sow_type == "b",
-                ).limit(1)) is not None
-            )
-        )
-        if b_order:
-            package.delivery_seat_amount = estimate_five_seat_delivery(session, Decimal(str(base)))
-        else:
-            share = Decimal(str(DISPATCH_CONSTANTS["seat_shares"]["delivery"]))
-            package.delivery_seat_amount = (Decimal(str(base)) * share / 100).quantize(Decimal("0.01"))
+        # 审计 R2（资金-分账）：交付席位预估统一五席位口径（estimate 内部
+        # 缺 ``five_seat`` 快照 fail-closed 422）——旧「B 单 estimate／非 B 单
+        # 40% 常量回退」双口径废止，结算仍按实收走 allocate 重算。
+        package.delivery_seat_amount = estimate_five_seat_delivery(session, Decimal(str(base)))
     package.dispatch_status = "published"
     if difficulty is not None:
         package.difficulty = difficulty

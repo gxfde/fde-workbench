@@ -10,13 +10,18 @@
   迁移内联字面量。
 - 豁免边界：初始基线豁免仅此一行——基线在场时 ``create_rule_version``
   的 30 天公示闸照常咬合（零公示第二版 422），激活后基线正常退役。
-- 旧路径不受扰：``seat_shares_for`` 对缺键回退 ``DISPATCH_CONSTANTS``。
+- 审计 R2（资金-分账）换代：``seat_shares_for`` 不再回退常量——自
+  ``five_seat`` 块投影四列镜像（与 allocate 镜像列逐分一致），无 active
+  快照 fail-closed 422；静态钉 src 全域零 ``DISPATCH_CONSTANTS["seat_shares"]``
+  引用（防复活）。
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
@@ -35,7 +40,13 @@ from fde_api.dispatch.rules import (
     create_rule_version,
     default_rule_snapshot,
 )
-from fde_api.dispatch.settlements import seat_shares_for
+from fde_api.dispatch.settlements import (
+    _money,
+    active_five_seat,
+    estimate_five_seat_delivery,
+    seat_shares_for,
+    split_four_seats,
+)
 from fde_api.system_configuration import DISPATCH_CONSTANTS
 from fde_api.workbench.models import OperationEvent
 
@@ -156,15 +167,84 @@ def test_baseline_snapshot_free_of_legacy_four_seat_semantics(db_session):
     assert "35" not in serialized.split("five_seat")[0]
 
 
-def test_legacy_seat_shares_fallback_unchanged(db_session):
-    """旧结算路径契约：基线在场但快照缺 seat_shares 键 ⇒ 回退常量逐位不变；
-    冷启动档已废止（ADR-011 §3.9）——只有基准一路，无第二口径。"""
-    admin, package = _onsite_package(db_session)
+def test_legacy_seat_shares_fallback_fail_closed(db_session):
+    """审计 R2（资金-分账）换代：旧「缺键回退常量」契约废止。
+
+    基线快照本就不含旧 ``seat_shares`` 键 ⇒ 旧回退 = 恒走 35/5/20/40，
+    与 allocate 五席位明细两个价并存。现投影 ``five_seat`` 块（平台 30%＋
+    池内 30/50/10/10）：region = city = 70×10/100 = 7、delivery =
+    70×50/100 = 35、platform = 残差 51（吸收 lead 拉单席位）；无 active
+    快照 ⇒ 422 ``five_seat_snapshot_required`` fail-closed。"""
+    _admin, package = _onsite_package(db_session)
     shares = seat_shares_for(db_session, package)
-    assert shares == {
-        key: int(value) for key, value in DISPATCH_CONSTANTS["seat_shares"].items()
-    }
+    assert shares == {"platform": "51", "region": "7", "city": "7", "delivery": "35"}
     assert active_rule_version(db_session) is not None
+
+    baseline = _baseline_row(db_session)
+    baseline.status = "retired"
+    db_session.flush()
+    with pytest.raises(DispatchServiceError) as excinfo:
+        seat_shares_for(db_session, package)
+    assert excinfo.value.code == "five_seat_snapshot_required"
+    assert excinfo.value.status == 422
+    with pytest.raises(DispatchServiceError) as excinfo:
+        estimate_five_seat_delivery(db_session, Decimal("55000.00"))
+    assert excinfo.value.code == "five_seat_snapshot_required"
+    assert excinfo.value.status == 422
+
+
+def test_draft_split_matches_allocate_mirror(db_session):
+    """审计 R2 判据：draft 四列（``split_four_seats`` × ``seat_shares_for``
+    投影）与 ``allocate_five_seats`` 镜像列同式逐分一致——同一实收额两条
+    路径只出一种数（含舍入尾差构造值）。"""
+    _admin, package = _onsite_package(db_session)
+    platform_pct, pool = active_five_seat(db_session)
+    for base in (Decimal("55000.00"), Decimal("10001.37"), Decimal("999999.99")):
+        draft = split_four_seats(base, seat_shares_for(db_session, package))
+        pool_total = base * Decimal(100 - platform_pct) / 100
+        region = _money(pool_total * Decimal(pool["province"]) / 100)
+        city = _money(pool_total * Decimal(pool["county"]) / 100)
+        delivery = _money(pool_total * Decimal(pool["delivery"]) / 100)
+        assert draft["region"] == region
+        assert draft["city"] == city
+        assert draft["delivery"] == delivery
+        assert draft["platform"] == _money(base - region - city - delivery)
+        assert sum(draft.values(), Decimal(0)) == base  # Σ四列 = 基数
+
+
+def test_seat_shares_constant_no_longer_referenced_in_src():
+    """审计 R2 判据钉：src 全域零 ``DISPATCH_CONSTANTS["seat_shares"]``
+    下标引用（金额面回退废止后防复活）。"""
+    src_root = SERVER_ROOT / "src" / "fde_api"
+    offenders: list[str] = []
+    for path in sorted(src_root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "DISPATCH_CONSTANTS"
+                and isinstance(node.slice, ast.Constant)
+                and node.slice.value == "seat_shares"
+            ):
+                offenders.append(path.name)
+    assert offenders == []
+
+
+def test_snapshot_projection_has_no_legacy_seat_shares_key():
+    """审计 R2 判据钉：快照投影面（rules.default_rule_snapshot／
+    simulator._seed_rule_version）的 dict 字面量零旧 ``seat_shares`` 键。"""
+    for name in ("rules.py", "simulator.py"):
+        path = SERVER_ROOT / "src" / "fde_api" / "dispatch" / name
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict):
+                keys = {
+                    key.value
+                    for key in node.keys
+                    if isinstance(key, ast.Constant) and isinstance(key.value, str)
+                }
+                assert "seat_shares" not in keys, (name, sorted(keys))
 
 
 # ---------------------------------------------------------------------------

@@ -49,8 +49,9 @@ from fde_api.dispatch.packages import (
     create_package,
     publish_package,
 )
+from fde_api.dispatch.baseline import FIVE_SEAT_BASELINE_SNAPSHOT
 from fde_api.dispatch.rules import active_rule_version
-from fde_api.dispatch.settlements import seat_shares_for
+from fde_api.dispatch.settlements import active_five_seat
 from fde_api.solutions.models import ProjectSolution
 from fde_api.system_configuration import DISPATCH_CONSTANTS
 from fde_api.workbench.models import (
@@ -292,17 +293,22 @@ def _seed_supply_pool(
 
 
 def _seed_rule_version(session: Session) -> DispatchRuleVersion:
-    """active 规则版本（首版快照 = DISPATCH_CONSTANTS 的 §6.2/§7.1 取值）。"""
+    """active 规则版本（首版快照 = DISPATCH_CONSTANTS §6.2 取值＋五席位
+    初始基线块；审计 R2 资金-分账后旧 ``seat_shares`` 键废止不再投影）。"""
     existing = active_rule_version(session)
     if existing is not None:
         return existing
+    five_seat = FIVE_SEAT_BASELINE_SNAPSHOT["five_seat"]
     row = DispatchRuleVersion(
         version_no=1,
         status="active",
         rule_snapshot={
             "stage_b_weights": dict(DISPATCH_CONSTANTS["stage_b_weights"]),
             "level_score_map": dict(DISPATCH_CONSTANTS["level_score_map"]),
-            "seat_shares": dict(DISPATCH_CONSTANTS["seat_shares"]),
+            "five_seat": {
+                "platform_share_percent": five_seat["platform_share_percent"],
+                "pool_shares": dict(five_seat["pool_shares"]),
+            },
         },
         published_at=datetime(2026, 9, 1, tzinfo=timezone.utc),
         effective_at=datetime(2026, 10, 1, tzinfo=timezone.utc),
@@ -618,9 +624,11 @@ def run_simulation(
         platform_income = Decimal("0")
         platform_cost = Decimal("0")
         if amount:
-            shares = seat_shares_for(session, package)
+            # 平台席位收入 = 平台份额%（five_seat 块；审计 R2 后不再借旧四列
+            # 镜像投影——投影残差含拉单席位，不是平台席位口径）
+            platform_pct, _pool = active_five_seat(session)
             amount_dec = Decimal(str(amount))
-            platform_income = amount_dec * Decimal(shares["platform"]) / Decimal(100)
+            platform_income = amount_dec * Decimal(platform_pct) / Decimal(100)
             platform_cost = Decimal(str(round(platform_hours, 1))) * Decimal(
                 str(assumptions["platform_hourly_cost"])
             )
