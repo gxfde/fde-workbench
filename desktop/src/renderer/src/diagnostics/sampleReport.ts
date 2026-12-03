@@ -48,7 +48,7 @@ const REPORT_FORMAT_VERSION = "diagnostic-report-v1"
 /** 示例不是模型生成物——版本位显式标注为静态样例，不冒用提示词/数字闸版本。 */
 const STATIC_SAMPLE_VERSION = "static-sample"
 /** 政策口径快照日期（与服务端政策弹药库一致）。 */
-const POLICY_SNAPSHOT_DATE = "2026-10-19"
+const POLICY_SNAPSHOT_DATE = "2026-12-03"
 
 const MANUFACTURING_SAMPLE: SampleCase = {
   caseId: "datawhale-001",

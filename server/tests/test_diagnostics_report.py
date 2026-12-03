@@ -209,7 +209,7 @@ def test_assembly_injects_policy_official_text_server_side() -> None:
     assert opportunity["original_basis"] == "原文口径"
     assert opportunity["interpretation_basis"] == "我方解读"
     assert opportunity["official_source_url"]
-    assert opportunity["snapshot_date"] == "2026-10-19"
+    assert opportunity["snapshot_date"] == "2026-12-03"
     assert opportunity["official_text"]
     assert report["layers"]["situation"]["headline"]
     assert report["layers"]["action"]["first_step"]["when"] == "本周"

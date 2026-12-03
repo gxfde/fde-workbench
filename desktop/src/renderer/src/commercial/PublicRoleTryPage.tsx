@@ -169,6 +169,18 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
 
   function handleDemoSubmit(event: FormEvent): void {
     event.preventDefault()
+    try {
+      window.sessionStorage.setItem(
+        "fde_try_draft_v1",
+        JSON.stringify({
+          industry: demoIndustry.trim(),
+          pain: demoPain,
+          note: demoNote.trim(),
+        }),
+      )
+    } catch {
+      // 隐私模式下忽略 storage 写入失败
+    }
     setDemoGenerated(true)
   }
 
@@ -183,6 +195,7 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
           </p>
         </div>
         <div className="form-actions">
+          <a className="secondary-button" href="https://fde18.com/" target="_blank" rel="noopener noreferrer">返回官网</a>
           <a className="secondary-button" href="#projects">返回登录</a>
           <a className="primary-button" href={`#register?entry=${role}`}>立即注册</a>
         </div>
@@ -224,10 +237,10 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
             <p className="eyebrow">示例演示 · 卡片 1 / 4</p>
             <h2>拉一单赚多少？怎么锁住客户不丢单？</h2>
             <p>
-              标准一期试点单拉单收益 <strong>¥11,550</strong>（示例口径，以实际签约回款为准）。创业者核心做“客户关系与痛点引荐”——不用懂技术、不用自己写代码做交付。
+              以标准一期试点单（合同额 ¥55,000）为例，拉单收益 <strong>¥11,550</strong>（示例口径，实际以签约回款为准，不构成收益承诺）。创业者核心做“客户关系与痛点引荐”——不用懂技术、不用自己写代码做交付。
             </p>
             <ul>
-              <li><strong>防飞单锁客：</strong>商机报备即记录归属时间戳并触发归属保护期，防止沟通后被绕过私下成交。</li>
+              <li><strong>防飞单锁客（30 天保护期）：</strong>商机报备即记录归属时间戳并触发 <strong>30 天归属保护期</strong>（到期前可申请续期），保护期内成交均计入你的报备归属，防止沟通后被绕过私下成交。</li>
               <li><strong>透明结算：</strong>按客户真实回款节点触发结算，不画饼、不垫资；零加盟费、零押金。</li>
               <li><strong>平台兜底交付：</strong>平台配齐标准化诊断、方案与经认证的交付工程师，你专注维护老板信任。</li>
             </ul>
@@ -340,7 +353,7 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
             <p className="eyebrow">示例演示 · 卡片 1 / 4</p>
             <h2>热门标准化一期试点包长什么样？</h2>
             <p>
-              以下均为标准一期试点单（超出试点范围或需深度对接 ERP/多系统的需求另行报价），点击查看交付物、明确不做边界与验收口径：
+              以下均以标准一期试点单（合同额 ¥55,000）为例，超出试点范围或需深度对接 ERP/多系统的需求另行报价；点击查看交付物、明确不做边界与验收口径：
             </p>
             <div className="form-actions">
               {DELIVERY_DEMO_ORDERS.map((order) => (
@@ -427,8 +440,8 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
             </p>
             <ul>
               <li><strong>零入池费、零保证金：</strong>不收会员费，不搞低价竞标比稿。</li>
-              <li><strong>能力自证审核：</strong>注册后提交 1 份过往交付案例或能力自证，人工审核通过即开放平台派单池。</li>
-              <li><strong>按能力与城市匹配：</strong>系统按技能标签与所在城市就近派单，你先看清楚范围与验收口径再决定是否接单。</li>
+              <li><strong>能力自证审核（3 个工作日内回复）：</strong>注册并验证邮箱后，在工作台「能力档案（#dispatch/profiles）」提交 1 份过往交付案例或能力自证，人工审核通过即进入平台<strong>交付任务池（试点单池）</strong>；未通过会告知具体缺项并支持补交。</li>
+              <li><strong>先看范围再自主接单：</strong>系统按技能标签与所在城市匹配试点任务，你先看清楚范围边界与验收口径再决定是否接单。<strong>派单撮合引擎当前六城默认关闭、不承诺开闸时间</strong>，任务池与派单撮合以平台当期公告为准。</li>
             </ul>
             <div className="form-actions">
               <a className="primary-button" href="#register?entry=deliverer">注册并申请入池接单</a>
@@ -446,9 +459,9 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
               适合在当地有企业资源或交付团队的合作伙伴：统一使用区域合作商入口登记意向级别（市代或省代）与目标区域，无需单独系统对接。
             </p>
             <ul>
-              <li>市级代理：深耕本市中小企业客户资源，协同平台标准交付包快速复制。</li>
-              <li>省级代理：统筹区域渠道与本地交付网络，享受对应阶梯运营支持。</li>
-              <li>登录后可直接在「区域伙伴运营台」查看阶梯目录、提交资质自证与跟进运营待办。</li>
+              <li><strong>每行政区一位独家 · 不跨区：</strong>按行政区划授权独家合作席位，避免区域内恶性竞争。</li>
+              <li><strong>不收加盟费、不收保证金：</strong>具体合作条件与阶梯权益按区域能级以经复核的书面材料为准，不承诺稳赚包回本。</li>
+              <li><strong>审核预期明确：</strong>提交登记后由总部在 <strong>3 个工作日内</strong>复核回复；未开放区域不预先授意宣传，审核通过后开通「区域伙伴运营台」。</li>
             </ul>
             <div className="form-actions">
               <a className="primary-button" href="#register?entry=partner">提交区域合作申请（去注册）</a>

@@ -327,7 +327,7 @@ export function PublicDiagnosticPage() {
           </ul>
           <div className="form-actions">
             <button className="primary-button" type="button" onClick={() => void start()} disabled={busy}>
-              {busy ? "正在准备…" : "开始测算"}
+              {busy ? "正在加载问卷，请稍候…" : "开始测算"}
             </button>
             <a className="secondary-button diag-sample-entry" href="#diagnostics/sample">
               先看示例报告
@@ -345,7 +345,7 @@ export function PublicDiagnosticPage() {
           />
           <div className="form-actions">
             <button className="primary-button" type="submit" disabled={busy}>
-              {busy ? "正在测算…" : "生成测算卡"}
+              {busy ? "正在按您的答案核对资格与准备度…" : "生成测算卡"}
             </button>
           </div>
         </form>

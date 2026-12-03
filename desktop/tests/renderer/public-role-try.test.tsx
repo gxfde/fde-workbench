@@ -30,6 +30,8 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
 
     expect(await screen.findByRole("heading", { name: "先体验再注册，3 分钟看懂怎么用" })).toBeVisible()
     expect(screen.getByText(/¥11,550/)).toBeVisible()
+    expect(screen.getByText(/30 天归属保护期/)).toBeVisible()
+    expect(screen.getByRole("link", { name: "返回官网" })).toHaveAttribute("href", "https://fde18.com/")
     expect(screen.getByRole("link", { name: "查看示范体检报告" })).toHaveAttribute("href", "#diagnostics/sample")
     expect(screen.getByRole("link", { name: "打开傻瓜式痛点问卷" })).toHaveAttribute(
       "href",
@@ -61,6 +63,7 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
     expect(screen.getByText(/¥19,250/)).toBeVisible()
     expect(screen.getByText(/明确不做（防需求蔓延）/)).toBeVisible()
     expect(screen.getByText(/验收过关口径/)).toBeVisible()
+    expect(screen.getByText(/派单撮合引擎当前六城默认关闭/)).toBeVisible()
     await user.click(screen.getByRole("button", { name: "预览 AI 生成方案与验收表样例" }))
     expect(await screen.findByRole("status")).toHaveTextContent("验收核对项 #1（标准问答）")
     expect(screen.getByRole("link", { name: "注册并申请入池接单" })).toHaveAttribute(
@@ -69,6 +72,7 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
     )
 
     await user.click(screen.getByRole("tab", { name: "我是区域合作商（市代/省代）" }))
+    expect(screen.getByText(/每行政区一位独家/)).toBeVisible()
     expect(screen.getByRole("link", { name: "提交区域合作申请（去注册）" })).toHaveAttribute(
       "href",
       "#register?entry=partner",

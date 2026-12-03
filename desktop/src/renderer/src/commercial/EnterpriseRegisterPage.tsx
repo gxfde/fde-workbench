@@ -49,25 +49,25 @@ const ENTRY_META: Array<{
     entry: "enterprise",
     label: "企业客户",
     heading: "企业注册",
-    subtitle: "一个主体一份免费诊断额度；企业名称请以代号登记，真实资料留在贵方工作目录。",
+    subtitle: "一个主体一份免费诊断额度；企业名称可用代号登记，统一社会信用代码仅用于主体验重防重领额度、不对外公开。",
   },
   {
     entry: "founder",
     label: "创业者（拉单）",
     heading: "创业者注册",
-    subtitle: "注册并验证邮箱后即可登录工作台，正式报备商机并锁定客户归属。",
+    subtitle: "注册并验证邮箱后即可登录工作台，正式报备商机并锁定 30 天客户归属保护期。",
   },
   {
     entry: "deliverer",
     label: "交付者（接单）",
     heading: "交付者注册",
-    subtitle: "注册并验证邮箱后提交能力自证，审核通过即可进入平台真实派单池。",
+    subtitle: "注册并验证邮箱后在能力档案提交 1 份能力自证，人工审核（3 个工作日内回复）通过即可进入平台交付任务池。",
   },
   {
     entry: "partner",
     label: "区域合作商（市代/省代）",
     heading: "区域合作商注册",
-    subtitle: "市代与省代统一由此登记意向级别与区域，审核通过后开通区域伙伴运营台。",
+    subtitle: "市代与省代统一由此登记意向级别与区域，人工审核（3 个工作日内回复）通过后开通区域伙伴运营台。",
   },
 ]
 
@@ -82,6 +82,8 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
   const [partnerTier, setPartnerTier] = useState<"市代" | "省代">("市代")
   const [partnerRegion, setPartnerRegion] = useState("")
   const [partnerOrgName, setPartnerOrgName] = useState("")
+  const [agreedPrivacy, setAgreedPrivacy] = useState(false)
+  const [tryDraftTip, setTryDraftTip] = useState("")
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -94,6 +96,20 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
   useEffect(() => {
     setEntry(initialEntry)
   }, [initialEntry])
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem("fde_try_draft_v1")
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { industry?: string; pain?: string; note?: string }
+      if (parsed.industry || parsed.pain) {
+        const parts = [parsed.industry, parsed.pain, parsed.note].filter(Boolean)
+        setTryDraftTip(`已带入你刚才在体验中心演练的意向信息（${parts.join(" · ")}），注册完成后可直接在工作台报备锁客。`)
+      }
+    } catch {
+      // 忽略无效草稿
+    }
+  }, [])
 
   useEffect(() => {
     if (resendCooldown <= 0) return
@@ -115,6 +131,10 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault()
     if (busy) return
+    if (!agreedPrivacy) {
+      setError("请先阅读并勾选同意《隐私说明》后再提交注册。")
+      return
+    }
     setBusy(true)
     setError("")
     setNotice("")
@@ -170,12 +190,22 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
       }
       const payload: ApiResponse<RegistrationResult> = result.data
       if ((payload.status !== 201 && payload.status !== 200) || !payload.data) {
-        setError(payload.error?.message ?? "注册失败，请稍后重试。")
+        if (payload.status === 429 || payload.error?.code === "registration_rate_limited") {
+          setError(
+            "当前网络地址今日注册次数已达上限。可切换手机热点重试，或改走官网人工初诊通道（https://fde18.com/contact/）由我们 1 个工作日内协助开通。",
+          )
+        } else {
+          setError(payload.error?.message ?? "注册失败，请稍后重试。")
+        }
         return
       }
       const created = payload.data
       setRegisteredUsername(created.username)
       const subjectPart = created.subject_key ? `，主体 ${created.subject_key}` : ""
+      const reviewPart =
+        entry === "deliverer" || entry === "partner"
+          ? "邮箱验证完成后提交资质/能力自证，人工审核 3 个工作日内回复（未通过会告知缺项并支持补交）。"
+          : ""
       if (created.verification_email === "failed") {
         setEmailFailed(true)
         setNotice(
@@ -185,7 +215,8 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
       } else {
         setNotice(
           `注册成功：账号 ${created.username}${subjectPart}。` +
-            "验证邮件已发送到登记邮箱，完成邮箱验证前该账号不可登录。",
+            "验证邮件已发送到登记邮箱，完成邮箱验证前该账号不可登录（10 分钟内未收到请检查垃圾箱，或点击下方「重发验证邮件」）。" +
+            reviewPart,
         )
       }
       setPassword("")
@@ -234,10 +265,13 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
           <p>{currentMeta.subtitle}</p>
         </div>
         <div className="form-actions">
+          <a className="secondary-button" href="https://fde18.com/" target="_blank" rel="noopener noreferrer">返回官网</a>
           <a className="secondary-button" href="#try">先免登录体验</a>
           <a className="secondary-button" href="#projects">返回登录</a>
         </div>
       </header>
+
+      {tryDraftTip ? <p className="notice">{tryDraftTip}</p> : null}
 
       <div className="tab-bar" role="tablist" aria-label="选择注册身份">
         {ENTRY_META.map((item) => (
@@ -330,7 +364,7 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
 
         <label className="field">
           <span>账号</span>
-          <input value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="username" />
+          <input value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="username" placeholder="用于登录系统的用户名，例如 zhangsan_2026" />
         </label>
         <label className="field">
           <span>邮箱</span>
@@ -354,6 +388,21 @@ export function EnterpriseRegisterPage({ initialEntry = "enterprise" }: Enterpri
             <textarea value={problemDescription} onChange={(event) => setProblemDescription(event.target.value)} required />
           </label>
         ) : null}
+
+        <label className="checkbox-field">
+          <input
+            type="checkbox"
+            checked={agreedPrivacy}
+            onChange={(event) => setAgreedPrivacy(event.target.checked)}
+          />
+          <span>
+            我已阅读并同意{" "}
+            <a href="https://fde18.com/privacy/" target="_blank" rel="noopener noreferrer">
+              《隐私说明》
+            </a>
+            ，知悉登记信息仅用于账号开通与服务联系，不做营销、不向第三方提供。
+          </span>
+        </label>
 
         <div className="form-actions">
           <button className="primary-button" type="submit" disabled={busy}>

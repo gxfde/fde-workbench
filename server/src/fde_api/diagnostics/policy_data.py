@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-POLICY_SNAPSHOT_DATE = "2026-10-19"
+POLICY_SNAPSHOT_DATE = "2026-12-03"
 
 # 双层依据的**标签**（单一真身：测算卡与 AI 报告共用，避免两处各写各的）
 ORIGINAL_LABEL = "原文口径"

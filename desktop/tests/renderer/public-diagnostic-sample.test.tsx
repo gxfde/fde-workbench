@@ -61,7 +61,7 @@ describe("工具内示例报告页（公开面）", () => {
 
     expect((await screen.findAllByText("原文口径")).length).toBeGreaterThan(0)
     expect(screen.getAllByText("我方解读").length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/快照 2026-10-19/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/快照 2026-12-03/).length).toBeGreaterThan(0)
     const links = screen.getAllByRole("link")
     expect(links.some((link) => link.getAttribute("href")?.includes("miit.gov.cn"))).toBe(true)
   })
