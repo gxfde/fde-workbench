@@ -1,0 +1,281 @@
+/* 免注册体验中心 · 仿真沙盘（goal-trydemo）
+ *
+ * 纪律：
+ * - 只用 styles.css 已有的设计令牌（--space-* / --radius-* / --line-* /
+ *   --brand-blue* / --success-* / --warning-* / --muted*），不写裸 hex。
+ * - 沙盘是**仿真演示**，视觉上必须与真实工作台同族（卡片 / 步骤条 / 进度条）。
+ */
+
+/* 沙盘容器 */
+.try-sandbox {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.try-sandbox-card {
+  gap: var(--space-3);
+}
+
+/* 步骤条 */
+.try-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.try-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+
+.try-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted-strong);
+  font-weight: var(--weight-semibold);
+  font-size: var(--font-caption);
+}
+
+.try-step-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.try-step-current {
+  border-color: var(--line-brand);
+  background: var(--brand-blue-faint);
+  color: var(--text);
+}
+
+.try-step-current .try-step-index {
+  background: var(--brand-blue);
+  color: var(--surface);
+}
+
+.try-step-done {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.try-step-done .try-step-index {
+  background: var(--success-ink);
+  color: var(--surface);
+}
+
+/* 确权三步链 */
+.try-confirm-chain {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.try-confirm-chain > li {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.try-node-todo {
+  border-style: dashed;
+  border-color: var(--line-dashed);
+}
+
+.try-node-done {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+
+.try-node-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.try-node-detail {
+  color: var(--muted);
+  font-size: var(--font-caption);
+  line-height: var(--lh-body);
+}
+
+.try-node-action {
+  margin-top: var(--space-1);
+}
+
+/* 破冰工具箱 */
+.try-toolkit {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: 1px dashed var(--line-brand);
+  border-radius: var(--radius-sm);
+  background: var(--brand-blue-faint);
+}
+
+.try-toolkit h3 {
+  margin: 0;
+  font-size: var(--font-label);
+}
+
+.try-toolkit ul,
+.try-interview-questions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  line-height: var(--lh-body);
+}
+
+.try-interview-questions {
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted-strong);
+  font-size: var(--font-caption);
+}
+
+/* 交付者仿真面板：三栏 */
+.try-console-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: var(--space-4);
+}
+
+@media (max-width: 1080px) {
+  .try-console-grid {
+    grid-template-columns: 1fr;
+  }
+  .try-stepper {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.try-console-tasks h3,
+.try-console-gates h3,
+.try-console-deliverables h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-label);
+}
+
+.try-console-tasks ul,
+.try-console-gates ol,
+.try-console-deliverables ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.try-console-tasks li,
+.try-console-gates li,
+.try-console-deliverables li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--font-caption);
+  line-height: var(--lh-body);
+}
+
+.try-console-tasks label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.try-console-tasks input[type="checkbox"] {
+  margin-top: 2px;
+}
+
+.try-task-done strong {
+  color: var(--muted-strong);
+  text-decoration: line-through;
+}
+
+.try-task-meta {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--font-caption);
+}
+
+.try-gate-done {
+  color: var(--success-ink);
+}
+
+.try-gate-todo {
+  color: var(--muted);
+}
+
+/* 沙盘进度条 */
+.try-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.try-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--brand-blue);
+  transition: width 0.2s ease;
+}
+
+/* 企业主体检报告 */
+.try-report-section {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.try-report-section:first-of-type {
+  border-top: none;
+}
+
+.try-report-section h3 {
+  margin: 0;
+  font-size: var(--font-label);
+}
+
+.try-report-section ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  line-height: var(--lh-body);
+}
+
+.try-report-section p {
+  margin: 0;
+  line-height: var(--lh-body);
+}

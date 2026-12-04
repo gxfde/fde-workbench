@@ -21,7 +21,7 @@ export type AppRoute =
   /** 四入口统一注册页（公开面；与 #enterprise-register 同组件）。 */
   | { kind: "register"; entry?: "enterprise" | "founder" | "deliverer" | "partner" }
   /** 路线 B 公开面：角色体验中心（免登录，零 LLM / 零 URL 抓取）。 */
-  | { kind: "public-try"; role?: "founder" | "deliverer" | "partner" }
+  | { kind: "public-try"; role?: "enterprise" | "founder" | "deliverer" | "partner" }
   /** 邮箱验证结果页（公开面）：verify token 是一次性消费凭证（只读结果，不打印不存）。 */
   | { kind: "verify-email"; verifyToken: string }
   /** 获客诊断 T-14a：免注册访客界面（公开面；未登录也可进入）。 */
@@ -93,6 +93,7 @@ export function parseHashRoute(hash: string): AppRoute {
   if (hash === "#register?entry=deliverer") return { kind: "register", entry: "deliverer" }
   if (hash === "#register?entry=partner") return { kind: "register", entry: "partner" }
   if (hash === "#try") return { kind: "public-try" }
+  if (hash === "#try/enterprise") return { kind: "public-try", role: "enterprise" }
   if (hash === "#try/founder") return { kind: "public-try", role: "founder" }
   if (hash === "#try/deliverer") return { kind: "public-try", role: "deliverer" }
   if (hash === "#try/partner") return { kind: "public-try", role: "partner" }
