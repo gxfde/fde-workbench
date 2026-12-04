@@ -89,4 +89,23 @@ PR（push fork，四 CI job 全绿，人工合并）+ 本任务书拍板结果�
 
 **四 Tab 而非三 Tab 的口径说明**：任务书 R4 原文写「三 Tab 挂沙盘」，实际实现为**四 Tab**（企业主／创业者／交付者／区域合作商）——注册四入口全覆盖、区域合作商既有说明不丢，比三 Tab 更贴合「四入口全覆盖」的转化目标。
 
-**未做（明确留给 OWNER 决策）**：远端演示实例部署（本轮只做代码＋本地走查，按阶段 D 只读纪律未动远端写面）；正式 PR 合并（等蔡工）；`app.fde168.com` 域名挂载（另轮授权）。
+**未做（明确留给 OWNER 决策）**：正式 PR 合并（等蔡工）；`app.fde168.com` 域名挂载（另轮授权）。
+
+## 部署记录（2026-12-04 18:40 已上线）
+
+- **合并**：PR #643 squash 合并 → `fork/main` tip `aec965f9`；CI 四 job 全绿后合并。
+- **构建**：本地 `npm run build:web` → 63 资产 + `index.html`（沙盘文案逐条命中进包）。
+- **备份**：远端 `/opt/backups/web-static-pre-trysandbox-20261204-183944.tgz`（122 文件 / 2.6MB）。
+- **原子切换**：暂存 `/www/wwwroot/.app.fde18.com.new` → `mv` 旧目录至 `/www/wwwroot/.app.fde18.com.old-20261204-1840`（**保留供回滚**）→ 新目录就位（64 文件）。
+- **部署性质**：**仅换静态产物**——零后端改动、不 recreate 容器、不动 `server/.env`、不动 nginx vhost。
+- **线上实测**（真实 Chromium 对 `https://app.fde18.com`）：
+  | 项 | 结果 |
+  |---|---|
+  | 线上 `index.html` 与本地 | 逐字节一致 |
+  | 四沙盘可交互 | 创业者 5 步全流程通／交付者勾选推进 1/6·17%、G3 已推进／企业主报告生成 |
+  | 分账测算数值 | ¥36,000／¥25,200／¥42,000，与 ADR-011 §3.4 逐位一致 |
+  | out-of-band XHR/fetch | **0** |
+  | 控制台错误 | **0** |
+  | 回归 | 登录页「注册账号」入口仍在 bundle；`/ready` 200；`/api/` 反代正常 |
+
+- **回滚方式**（若需）：`mv /www/wwwroot/app.fde18.com /www/wwwroot/.app.fde18.com.failed && mv /www/wwwroot/.app.fde18.com.old-20261204-1840 /www/wwwroot/app.fde18.com`（或从 tgz 备份解包）。
