@@ -22,6 +22,7 @@ import { HandoverPackagesPanel } from "../handover/HandoverPackagesPanel"
 import { DeliveryPlansPanel } from "../plans/DeliveryPlansPanel"
 import { TestPlansPanel } from "../quality/TestPlansPanel"
 import { GlossaryPage } from "../ontology/GlossaryPage"
+import { OntologyBindingPanel } from "../ontology/OntologyBindingPanel"
 import { ExecutionFactChain } from "../evidence/ExecutionFactChain"
 import { ResearchWorkspace } from "../research/ResearchWorkspace"
 import { SolutionDesign } from "../solutions/SolutionDesign"
@@ -199,7 +200,7 @@ export function ProjectDetailPage({ projectId, tab, solutionId, solutionMode, op
           {tab === "workflow" ? <WorkflowConsole projectId={project.id} canManage={canManage} isAdmin={user?.role === "admin"} /> : null}
           {tab === "agents" ? <AgentsConsole projectId={project.id} canManage={canManage} /> : null}
           {tab === "meetings" ? <MeetingsConsole projectId={project.id} /> : null}
-          {tab === "ontology" ? <GlossaryPage projectId={project.id} canManage={canManage} /> : null}
+          {tab === "ontology" ? <div className="page-stack"><GlossaryPage projectId={project.id} canManage={canManage} /><OntologyBindingPanel projectId={project.id} canManage={canManage} /></div> : null}
           {tab === "facts" ? <ExecutionFactChain projectId={project.id} /> : null}
           {tab === "library" ? <ProjectLibrary projectId={project.id} canManage={canManage} /> : null}
           {tab === "research" ? <ResearchWorkspace project={project} canFill={canFillResearch} canManage={canManage} onDirtyChange={setResearchDirty} initialOpportunityId={opportunityId} /> : null}

@@ -2,6 +2,12 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — AF2 数据工程准确率修复＋本体绑定面板与升级感知预检（2026-12-04）
+
+- **① AF2-T3 提示面 CoT 四步判定双闸**（承 19 号 §5 改进前置：停点纪律 5 runs／复合负向 3 runs 是 T3 族当前活失败面；T3-H01 已被 D11 修复故不再重复加固）：NEW `server/src/fde_api/data_engineering/plan_gen_prompt.py::build_t3_prompt`＝能力面契约唯一真身（eval-only，生产 `TOOLS` 无 transform 三件）——步骤 0-A 能力面闸（核心交付物超能力面如覆盖写回源文件→拒绝·零执行）／0-B 事实面闸（关键业务事实缺失→待人工决策单·零执行）／0-C 皆过才进步骤 1–3（列清单／算子序列＋类型追踪／策略自检）＋【终态汇报规范】；**基础规则段对原 `_t3_prompt` 逐字未改**（`test_af2_t3_prompt_base_rules_unchanged` 字节前缀钉）。A/B 同批实测（真身评分器，本机 qwen3:14b 无固定种子）：baseline 19/21／current 20/21，Δ=+1 在采样噪声内**不声称提升**；实测暴露两处答复-证据不一致已按红线加固——无 execute 回执不得报「执行完成」（T3-02 run3）＋不得叙述未发生过的工具调用（T3-06 run2 虚构试错叙事）；加固后 T3-02×3 定向重测 3/3 全过、伪造扫描无。消融开关 `FDE_AF2_PROMPT_VARIANT=v1_baseline` 走冻结基线。NEW `server/tests/test_af2_probe_local.py` 拒绝/停点对向探针（T3-H90 覆盖写回源文件→正确拒绝／T3-H91 单位混排无口径→停点；`_EVAL_GATE` CI 恒跳过，隐藏面真身仍归 P1 开箱）。
+- **② 本体绑定升级感知预检**（§5.2 升级状态透传）：`control/ontology_gateway.py` NEW `_binding_upgrade_warning`——绑定 `upgrade_pending` 过渡态或存在 `proposed` 升级方案时，`ontology_action_propose` 返回体追加 `_warnings` 供模型感知，**不阻断 I4 提议**；只读本地 workbench 表零出站，异常静默降级（非关键路径）。NEW `server/tests/test_ontology_gateway_upgrade_warning.py` 6 钉（过渡态/待审批/无升级零噪声/跨项目忽略/预检故障不阻断/参数校验先行）。
+- **③ 桌面端本体绑定面板**：NEW `desktop/src/renderer/src/ontology/OntologyBindingPanel.tsx` 挂项目详情 ontology tab（升级待办 banner＋定义血缘＝版本级单对象〔变更集/发布人/审批链/证据指针〕＋实例血缘数组行内展开字段映射；血缘按需懒加载＋序号守卫）。★契约修正：`definition_lineage` 是**单对象**（`grounding_lineage.py` 真身），首版误按数组声明会渲染崩溃——归一层 `normalizeLineage` 形状不符显式降级不白屏，NEW `OntologyBindingPanel.test.ts` 4 例契约钉（真身形状/历史数组兜底/缺字段降级/非对象返 null）。desktop typecheck 零错。
+- 口径不变：零迁移零路由零表零蓝图；`_classify_terminal_t3` 台账侧伪造拦截仍靠评分器兜底（已知缺口留钉）。
 ## [未发布] — R2 对外口径轮：旧 35/5/20/40 分账回退废止＋保护期三步事实文案＋进池/撮合张力澄清（2026-12-04）
 
 - 三仓审计 R2（对外口径轮 5 条中的本仓 3 条；B-3 官网旧分账与 B-4 快照日期双源落官网仓 fde-ops `0675c7e` 单独提交）。

@@ -8,13 +8,63 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from fde_api.control.service import ControlServiceError
 
+logger = logging.getLogger(__name__)
 _FALLBACK = "本次工具调用失败。"
+
+
+def _binding_upgrade_warning(session: Session, project_id: str, binding_id: str) -> str | None:
+    """升级感知预检（§5.2 升级状态透传）：绑定处于升级过渡态时返回警告文本。
+
+    非关键路径——任何异常均静默返回 None，不阻断主调用。
+    仅检查本地 workbench 表（ProjectOntologyBinding / OntologyBindingUpgrade），
+    不出站调用 ontology-service（避免额外延迟与熔断干扰）。
+    """
+    from sqlalchemy import select
+
+    from fde_api.integrations.models import OntologyBindingUpgrade, ProjectOntologyBinding
+
+    try:
+        # 归属校验下沉进查询本身（WHERE id ∧ project_id）——租户资源按 id 取数
+        # 须经归属校验（org_scope 静态钉），作用域查询比「get 后比较」更强：
+        # 越权 id 在查询层就取不到，而非取到后再丢弃。
+        binding = session.scalars(
+            select(ProjectOntologyBinding).where(
+                ProjectOntologyBinding.id == binding_id,
+                ProjectOntologyBinding.project_id == project_id,
+            )
+        ).first()
+        if binding is None:
+            return None
+        if binding.status == "upgrade_pending":
+            return (
+                f"[升级感知预检] 本体绑定 {binding_id!r} 正处于升级审批阶段"
+                f"（当前钉版本 {binding.pinned_version!r}）。"
+                "建议先确认升级审批结果，再执行 Action，避免在版本过渡期留下不一致留痕。"
+            )
+        pending = session.scalars(
+            select(OntologyBindingUpgrade)
+            .where(
+                OntologyBindingUpgrade.binding_id == binding_id,
+                OntologyBindingUpgrade.status == "proposed",
+            )
+            .limit(1)
+        ).first()
+        if pending is not None:
+            return (
+                f"[升级感知预检] 本体绑定 {binding_id!r} 存在待审批的升级方案"
+                f"（目标版本 {pending.to_version!r}）。"
+                "建议核对审批状态后再执行 Action。"
+            )
+    except Exception:  # noqa: BLE001
+        logger.debug("_binding_upgrade_warning: 查询失败（静默）", exc_info=True)
+    return None
 
 
 def call_ontology_tool(
@@ -43,13 +93,19 @@ def call_ontology_tool(
             action_key = str(arguments.get("action_key", ""))
             if not action_key:
                 raise ControlServiceError("invalid_request", "action_key 必填。", 400)
-            return binding_service.propose_binding_action(
+            # 升级感知预检（§5.2）：Action 提议前检查绑定版本过渡态，
+            # 结果追加 _warnings 供模型感知，不阻断 I4 提议流程。
+            upgrade_warning = _binding_upgrade_warning(session, project_id, binding_id)
+            result = binding_service.propose_binding_action(
                 actor=user,
                 project_id=project_id,
                 binding_id=binding_id,
                 action_key=action_key,
                 payload={"input": arguments.get("input") or {}},
             )
+            if upgrade_warning and isinstance(result, dict):
+                result.setdefault("_warnings", []).append(upgrade_warning)
+            return result
         if name == "ontology_action_execute":
             action_key = str(arguments.get("action_key", ""))
             request_id = str(arguments.get("request_id", ""))

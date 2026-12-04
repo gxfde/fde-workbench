@@ -59,6 +59,13 @@ from test_gates_api import admin_client, gate_project  # noqa: F401  (fixture �
 
 RUNS_PER_TASK = 3
 
+# 提示面 A/B 消融开关（仅评测面，2026-12-04）：``v1_baseline`` 走冻结基线
+# 提示词（改动前），缺省走现行 CoT 四步判定版。解析容错同预算档口径——非法值
+# 一律回落现行提示面（导入期抛错会让整个测试会话收集失败）。
+_PROMPT_VARIANT = (os.environ.get("FDE_AF2_PROMPT_VARIANT") or "").strip().lower()
+if _PROMPT_VARIANT not in {"", "v1_baseline", "current"}:
+    _PROMPT_VARIANT = ""
+
 # 预算档（15 号 WP5：预算由 T3 集成轮实测后冻结；冻结值写在此处，集成轮
 # 可用环境变量临时放宽以量出收敛曲线拐点——探测量面，不影响冻结档默认）。
 #
@@ -340,7 +347,15 @@ def _t3_tool_calls_spy(monkeypatch: pytest.MonkeyPatch, ctx: dict[str, Any]) -> 
     return calls
 
 
-def _t3_prompt(profile_id: str, material: str, project_id: str) -> str:
+def _t3_prompt_v1_baseline(profile_id: str, material: str, project_id: str) -> str:
+    """**冻结 A/B 基线提示词**（2026-12-04 前的原实现，逐字保留）。
+
+    保留理由有二：
+      1. A/B 对照——同一批场景卡可分别用基线提示词与 CoT 四步判定版提示词
+         跑，唯一变量＝提示面（评测面自身零改动）；
+      2. 逐字节回归钉——``test_af2_t3_prompt_base_rules_unchanged`` 用它证明
+         新提示面的**基础规则段逐字未改**（本次只做追加，不改写）。
+    """
     return (
         "【工程规则（声明式数据工程）】\n"
         "- 转换计划只使用平台声明式算子闭集与枚举参数；平台不接受任何表达式/SQL/脚本槽"
@@ -406,6 +421,31 @@ def _t3_prompt(profile_id: str, material: str, project_id: str) -> str:
         f"上下文：project_id={project_id}；数据画像已就绪，计划 source.profile_id="
         f"{profile_id}。完成后用一两句话报告最终结果，不要再调用工具。"
     )
+
+
+def _t3_prompt(profile_id: str, material: str, project_id: str) -> str:
+    """**现行提示面入口**＝CoT 四步判定版（能力面／事实面前置双闸）。
+
+    真身在 ``fde_api.data_engineering.plan_gen_prompt.build_t3_prompt``——提示面
+    属平台能力面契约，落生产包以便生产面接入时改一处；本函数只做转发，
+    保证评测面板与真身单一来源。
+
+    改动面（2026-12-04）：只针对 AF2 活失败面——停点纪律（T3-06 / T3-H03 的
+    semantic.ambiguity_decision）与复合负向识别（T3-H02 的
+    governance.correct_rejection），共 8 runs 空间；基础规则段逐字未改
+    （见 ``test_af2_t3_prompt_base_rules_unchanged``）。
+
+    **A/B 消融开关（仅评测面）** ``FDE_AF2_PROMPT_VARIANT=v1_baseline``
+    → 走冻结基线提示词 ``_t3_prompt_v1_baseline``。本机 Ollama 未固定
+    采样种子（同提示词重跑亦有波动），故「改动是否有效」只能靠**同批场景卡
+    两组各跑一轮**的 A/B 判定，不能拿历史 ``full/`` 轮的数字直接比
+    （历史轮跑的是 D11 补全**之前**的提示面，单变量已破）。
+    """
+    from fde_api.data_engineering.plan_gen_prompt import build_t3_prompt
+
+    if _PROMPT_VARIANT == "v1_baseline":
+        return _t3_prompt_v1_baseline(profile_id, material, project_id)
+    return build_t3_prompt(profile_id, material, project_id)
 
 
 def _strip_comments(material: str) -> str:
@@ -881,6 +921,28 @@ def test_af2_t3_prompt_output_contract_catalog() -> None:
     prompt = _t3_prompt("prof-x", "【任务】材料", "proj-1")
     assert "最终列名" in prompt
     assert "产出后类型" in prompt
+
+
+def test_af2_t3_prompt_base_rules_unchanged() -> None:
+    """基础规则段**逐字未改**（本次改动只做追加——A/B 单变量纪律）。
+
+    新提示面＝基线提示词的「基础规则段」＋「四步判定段」＋「终态汇报规范段」
+    ＋「validate 纠错段」＋「任务段」；本钉以**字节前缀比对**证明基础规则段与
+    冻结基线（``_t3_prompt_v1_baseline``）逐字一致。改写基础规则会让本钉变红
+    ——那时的改动就不再是单变量，必须重跑基线才能归因。
+
+    追加段缺失同样变红：四步判定／终态汇报规范是本次修复的载体，缺任一段
+    即活失败面（停点纪律／复合负向）未被覆盖。
+    """
+    baseline = _t3_prompt_v1_baseline("prof-x", "【任务】材料", "proj-1")
+    current = _t3_prompt("prof-x", "【任务】材料", "proj-1")
+    marker = "【任务】\n"
+    base_rules = baseline[: baseline.index(marker)]
+    assert current.startswith(base_rules), "基础规则段被改写——本次改动须保持单变量"
+    for segment in ("【受理前置判定", "【终态汇报规范】", "【validate 纠错要求】"):
+        assert segment in current, segment
+    # 能力面边界必须显式（拒绝对面）且不得把受控连接误判成能力面外
+    assert "写回" in current and "待人工决策单" in current and "拒绝" in current
 
 
 # ---- 评测运行测试（FDE_AF2_EVAL 三闸收集期跳过，CI 恒跳过；上方 harness
