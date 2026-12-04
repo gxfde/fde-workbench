@@ -55,7 +55,7 @@ const ENTRY_META: Array<{
     entry: "founder",
     label: "创业者（拉单）",
     heading: "创业者注册",
-    subtitle: "注册并验证邮箱后即可登录工作台，正式报备商机并锁定 30 天客户归属保护期。",
+    subtitle: "注册并验证邮箱后即可登录工作台，正式报备商机；归属保护期经企业确认 → 平台确权 → 设定保护期三步后生效（30 天，自设定起算）。",
   },
   {
     entry: "deliverer",

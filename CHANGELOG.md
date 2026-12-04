@@ -2,6 +2,19 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — R2 对外口径轮：旧 35/5/20/40 分账回退废止＋保护期三步事实文案＋进池/撮合张力澄清（2026-12-04）
+
+- 三仓审计 R2（对外口径轮 5 条中的本仓 3 条；B-3 官网旧分账与 B-4 快照日期双源落官网仓 fde-ops `0675c7e` 单独提交）。
+- **资金-分账**（`settlements.py` 旧回退与五席位并存 ⇒ 同一交付者两个席位价）：
+  - `seat_shares_for` 废止「快照缺键 → 回退 `DISPATCH_CONSTANTS` 35/5/20/40」——T2 基线快照本就不含旧键，回退即恒走旧口径；现自规则快照 `five_seat` 块投影四列镜像（platform=残差，吸收 lead 拉单席位＋空缺沉淀＋尾差），**缺快照 fail-closed 422**（新 `active_five_seat` 单点）。
+  - `estimate_five_seat_delivery` fail-open `None` → fail-closed 422；`packages.py` 发布面 B/非 B 单统一五席位预估（删 40% 常量回退与死代码 `b_order` 判定）。
+  - `rules.default_rule_snapshot`／simulator 首版快照换 `five_seat` 块（不再投影旧键）；`REQUIRED_SNAPSHOT_KEYS` 换代；`DISPATCH_CONSTANTS` 摘 `seat_shares` 键（GET 只读面不再外露旧口径）；席位枚举 label 去百分比。
+  - 判据钉：draft split ≡ allocate 镜像**逐分一致**（含尾差构造值）；src 全域零 `DISPATCH_CONSTANTS["seat_shares"]` AST 静态钉；快照投影面零旧键钉；无快照 422 钉。
+- **B-1 保护期文案**（「报备即触发 30 天」早于实际生效节点）：`PublicRoleTryPage` ＋ `EnterpriseRegisterPage`（founder subtitle）改三步事实——**企业确认 → 平台确权 → 设定保护期**，自设定起算 30 天（到期前可申请续期）。
+- **B-10「进池」与「六城撮合关闭」张力**（审计改判：表述张力非虚假承诺；开关是合规仲裁点）：澄清试点单由平台从任务池**人工指派**、**六城自动派单撮合引擎**默认关闭不承诺开闸时间——`dispatch_cities.json` 零触碰。
+- 测试：8 个 dispatch/F 线套件 fixture 快照换代 `five_seat` 块（conftest 每用例 DELETE-all 会带走迁移种入的基线，结算族夹具自建版本）；金额/预扣链换投影值（交付席位 3500/笔、平台残差 5100）；受影响 11 套件回归全绿＋p0_r3/ledger/publish/sim 定向全绿；ruff 清；mypy 基线 271 零新增；桌面 typecheck 零错。
+- 口径不变：零迁移零新路由零新表。
+
 ## [未发布] — ★M-5.1 归属确认写入路径行锁：并发双确认只成功一次（2026-12-03）
 
 - 三仓审计 R1 提前项（★批 3 条技术项之一，2026-12-03 拍板）：`attribution_service._load` 此前 `session.get` 无 `for_update`——「已确认」判空与写入之间存在并发窗口，两个确认事务可同时读到旧态、双双击穿 409 `attribution_already_confirmed` 并覆盖写入（后者覆盖 owner）。

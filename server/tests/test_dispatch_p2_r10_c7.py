@@ -212,7 +212,10 @@ def _open_gate(db_session, monkeypatch, *, city: str = "苏州", peers: int = 2)
             rule_snapshot={
                 "stage_b_weights": {"level": 40, "industry": 30, "sla": 20, "geo_remote": 10},
                 "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
-                "seat_shares": {"platform": 35, "region": 5, "city": 20, "delivery": 40},
+                "five_seat": {
+                    "platform_share_percent": 30,
+                    "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+                },
             },
             effective_at=datetime.now(timezone.utc) - timedelta(days=1),
         )

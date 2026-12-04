@@ -240,7 +240,7 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
               以标准一期试点单（合同额 ¥55,000）为例，拉单收益 <strong>¥11,550</strong>（示例口径，实际以签约回款为准，不构成收益承诺）。创业者核心做“客户关系与痛点引荐”——不用懂技术、不用自己写代码做交付。
             </p>
             <ul>
-              <li><strong>防飞单锁客（30 天保护期）：</strong>商机报备即记录归属时间戳并触发 <strong>30 天归属保护期</strong>（到期前可申请续期），保护期内成交均计入你的报备归属，防止沟通后被绕过私下成交。</li>
+              <li><strong>防飞单锁客（30 天保护期）：</strong>商机报备后经<strong>企业确认 → 平台确权 → 设定保护期</strong>三步，自保护期设定起算 <strong>30 天归属保护期</strong>（到期前可申请续期），保护期内成交均计入你的报备归属，防止沟通后被绕过私下成交。</li>
               <li><strong>透明结算：</strong>按客户真实回款节点触发结算，不画饼、不垫资；零加盟费、零押金。</li>
               <li><strong>平台兜底交付：</strong>平台配齐标准化诊断、方案与经认证的交付工程师，你专注维护老板信任。</li>
             </ul>
@@ -441,7 +441,7 @@ export function PublicRoleTryPage({ initialRole = "founder" }: PublicRoleTryPage
             <ul>
               <li><strong>零入池费、零保证金：</strong>不收会员费，不搞低价竞标比稿。</li>
               <li><strong>注册即可登录，资质审核后置：</strong>注册并验证邮箱即可直接登录工作台浏览；接单前须提交 1 份过往交付案例或能力自证，人工审核通过后进入平台<strong>交付任务池（试点单池）</strong>，未通过会告知具体缺项并支持补交。</li>
-              <li><strong>先看范围再自主接单：</strong>系统按技能标签与所在城市匹配试点任务，你先看清楚范围边界与验收口径再决定是否接单。<strong>派单撮合引擎当前六城默认关闭、不承诺开闸时间</strong>，任务池与派单撮合以平台当期公告为准。</li>
+              <li><strong>先看范围再自主接单：</strong>当前试点单由平台按技能标签与所在城市从任务池<strong>人工指派</strong>，你先看清楚范围边界与验收口径再决定是否接单；<strong>六城自动派单撮合引擎默认关闭、不承诺开闸时间</strong>，任务池指派与撮合开闸均以平台当期公告为准。</li>
             </ul>
             <div className="form-actions">
               <a className="primary-button" href="#register?entry=deliverer">注册并申请入池接单</a>

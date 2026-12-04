@@ -60,11 +60,13 @@ BUSINESS_CATEGORIES: list[dict[str, str]] = [
 
 # 派单枚举（P1-4，派单设计 §8.4：席位分配 / 场景类型 / 匹配模式 / 拒单原因；
 # value 沿用存库值——席位键=delivery_settlements 列前缀，场景=match_breakdown.scenario）
+# label 不带百分比（三仓审计 R2 资金-分账：比例是规则版本快照的事，
+# 不写死在枚举里——旧 35/5/20/40 硬编码废止）
 DISPATCH_SEAT_SHARES: list[dict[str, Any]] = [
-    {"value": "platform", "label": "平台方 35%"},
-    {"value": "region", "label": "区域代理 5%"},
-    {"value": "city", "label": "城市合伙人 20%"},
-    {"value": "delivery", "label": "交付方 40%"},
+    {"value": "platform", "label": "平台方"},
+    {"value": "region", "label": "区域代理（省区）"},
+    {"value": "city", "label": "城市合伙人（市县）"},
+    {"value": "delivery", "label": "交付方"},
 ]
 
 DISPATCH_SCENARIO_TYPES: list[dict[str, str]] = [

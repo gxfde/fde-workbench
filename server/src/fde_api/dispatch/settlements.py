@@ -4,9 +4,11 @@
 平台↔FDE 分账，两表以 package→project 关联，资金流方向相反，绝不合并。
 
 - 基数 = 里程碑实收回款（§7.3-1），不从分成池二次扣工时（§7.3-2）。
-- 四席位 35/5/20/40；冷启动该城前 3 单 40/5/15/40（上浮 5pp 自城市合伙人
-  扣，§7.1 建议，需确认）。比例取值：active 规则版本快照优先，回退
-  DISPATCH_CONSTANTS（§6.2：改比例 = 新版本 + 公示，禁止硬编码散落）。
+- 席位比例：五席位（ADR-011 §3）唯一口径，只读 active 规则版本快照的
+  ``five_seat`` 块（§6.2：改比例 = 新版本 + 公示，禁止硬编码散落）；缺快照
+  fail-closed 422。旧四席位 35/5/20/40 常量回退已废止（三仓审计 R2
+  资金-分账：基线快照本就不含旧键，回退 = 恒走旧口径，与 allocate 五席位
+  明细两个价）；draft 四列镜像与 allocate 镜像列同式，逐分一致。
 - 状态机 draft → accrued → payable → paid，任一方争议 → disputed。
   accrued 双条件：对应 Payment 实收 + G8 过门（acceptance_passed_at 非空）。
 - 个税按劳务报酬累计预扣法（§7.4 公式）；率表以税务总局 2025 年第 16 号
@@ -35,7 +37,6 @@ from fde_api.dispatch.models import (
 )
 from fde_api.dispatch.rules import active_rule_snapshot, active_rule_version
 from fde_api.projects.events import record_event
-from fde_api.system_configuration import DISPATCH_CONSTANTS
 from fde_api.workbench.models import Payment, Project
 
 if TYPE_CHECKING:
@@ -93,19 +94,44 @@ def _money(value: Decimal) -> Decimal:
     return value.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
-def seat_shares_for(session: Session, package: DeliveryPackage) -> dict[str, int]:
-    """席位份额 %：active 版本快照优先（§7.3-3），回退 DISPATCH_CONSTANTS。
+def active_five_seat(session: Session) -> tuple[int, dict[str, int]]:
+    """active 规则快照的五席位比例（``five_seat`` 块；缺快照/缺块 422）。
 
-    冷启动档已废止（ADR-011 §3.9 补充拍板 11：40/5/15/40 与「前 3 单」一并
-    废止，F 线 T2 落地，不留两条口径）——本函数只剩基准份额一条路；
-    ``_city_order_rank`` 随之摘除（其唯一消费者就是冷启动判定）。"""
-    snapshot = active_rule_snapshot(session)
-    base_shares = (snapshot or {}).get("seat_shares") or DISPATCH_CONSTANTS["seat_shares"]
-    return {key: int(base_shares[key]) for key in SEAT_KEYS}
+    审计 R2（资金-分账）：比例唯一来源 = 规则版本快照（T2 初始基线种入），
+    无快照不许按任何隐含口径出钱——fail-closed，不回退常量。"""
+    return _five_seat_shares(active_rule_snapshot(session))
+
+
+def seat_shares_for(session: Session, package: DeliveryPackage) -> dict[str, str]:
+    """四列兼容镜像的份额 %（字符串百分比；自 ``five_seat`` 块投影）。
+
+    审计 R2（资金-分账）：旧「快照 ``seat_shares`` 键 → 回退
+    DISPATCH_CONSTANTS 35/5/20/40」两跳废止——T2 基线快照**不含**旧键，
+    回退即恒走旧口径，与 ``allocate_five_seats`` 镜像两个价并存。现投影：
+    region/city/delivery = 池内比例 × (100−平台)%，platform = 残差（吸收
+    lead 拉单席位＋空缺沉淀＋尾差）——与 allocate 镜像列同式，draft 与
+    allocate 逐分一致。值为字符串（可 JSON 化：科目层 ``basis["seat_shares"]``
+    落 JSON 列）。``package`` 形参保留稳调用面（份额是版本级口径）。
+
+    冷启动档已废止（ADR-011 §3.9 补充拍板 11），``_city_order_rank`` 已随
+    F 线 T2 摘除。"""
+    del package
+    platform_pct, pool = active_five_seat(session)
+    pool_pct = Decimal(100 - platform_pct)
+    region = pool_pct * Decimal(pool["province"]) / 100
+    city = pool_pct * Decimal(pool["county"]) / 100
+    delivery = pool_pct * Decimal(pool["delivery"]) / 100
+    platform = Decimal(100) - region - city - delivery
+    return {
+        "platform": str(platform),
+        "region": str(region),
+        "city": str(city),
+        "delivery": str(delivery),
+    }
 
 
 def split_four_seats(
-    base_amount: Decimal, shares: dict[str, int]
+    base_amount: Decimal, shares: Mapping[str, int | str]
 ) -> dict[str, Decimal]:
     """四席位金额（分）：区域/城市/交付按比例四舍五入，平台吸收舍入尾差，
     保证 Σ四席位 = 基数（审计口径）。"""
@@ -167,11 +193,13 @@ def _five_seat_shares(
     return platform_pct, shares
 
 
-def estimate_five_seat_delivery(session: Session, base: Decimal) -> Decimal | None:
-    version = active_rule_version(session)
-    if version is None or "five_seat" not in version.rule_snapshot:
-        return None
-    platform_pct, shares = _five_seat_shares(version.rule_snapshot)
+def estimate_five_seat_delivery(session: Session, base: Decimal) -> Decimal:
+    """交付席位预估额（发布时展示；结算按实收走 allocate 重算）。
+
+    审计 R2（资金-分账）：快照缺 ``five_seat`` 块由 fail-open ``None`` 改
+    fail-closed 422——预估额参与 ``delivery_seat_amount`` 落库，缺口径不许
+    静默估算。"""
+    platform_pct, shares = active_five_seat(session)
     return _money(base * Decimal(100 - platform_pct) * Decimal(shares["delivery"]) / 10_000)
 
 

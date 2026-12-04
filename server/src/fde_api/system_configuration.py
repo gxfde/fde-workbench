@@ -77,8 +77,9 @@ DISPATCH_CONSTANTS: MappingProxyType[str, Any] = MappingProxyType({
     "stage_b_weights": {"level": 40, "industry": 30, "sla": 20, "geo_remote": 10},
     # §3.2 等级映射分（等距 20；进版本快照不硬编码）
     "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
-    # §7.1 席位分配（口径一：分母=一次成交额；对外严禁写成「抽佣率」）
-    "seat_shares": {"platform": 35, "region": 5, "city": 20, "delivery": 40},
+    # 席位比例常量键（旧四席位 35/5/20/40）已摘除（三仓审计 R2 资金-分账）：
+    # 比例唯一来源 = dispatch_rule_versions 快照 ``five_seat`` 块（T2 初始
+    # 基线种入），缺快照结算面 fail-closed 422；GET 只读面不再外露旧口径。
     # 冷启动档已废止（ADR-011 §3.9 补充拍板 11；F 线 T2 落地）：
     # cold_start_seat_shares（40/5/15/40）与 cold_start_first_orders（前 3 单）
     # 两键摘除，seat_shares_for 冷启动分支与 _city_order_rank 一并清理，

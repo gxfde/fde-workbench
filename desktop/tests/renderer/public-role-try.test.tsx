@@ -63,7 +63,7 @@ describe("免登录公开面：角色体验中心（路线 B 批次 1）", () =>
     expect(screen.getByText(/¥19,250/)).toBeVisible()
     expect(screen.getByText(/明确不做（防需求蔓延）/)).toBeVisible()
     expect(screen.getByText(/验收过关口径/)).toBeVisible()
-    expect(screen.getByText(/派单撮合引擎当前六城默认关闭/)).toBeVisible()
+    expect(screen.getByText(/六城自动派单撮合引擎默认关闭/)).toBeVisible()
     await user.click(screen.getByRole("button", { name: "预览 AI 生成方案与验收表样例" }))
     expect(await screen.findByRole("status")).toHaveTextContent("验收核对项 #1（标准问答）")
     expect(screen.getByRole("link", { name: "注册并申请入池接单" })).toHaveAttribute(

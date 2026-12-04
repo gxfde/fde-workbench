@@ -1,10 +1,12 @@
 """dispatch_rule_versions 权重与规则版本服务（设计 §4.3/§6.2/规则表 B9，P0-8）。
 
-权重唯一来源是版本表：Stage B 权重、等级映射分、席位份额全部进
-rule_snapshot JSON，实现代码只准引用（回退 DISPATCH_CONSTANTS），不许散落
-硬编码。改规则 = 新版本 + 公示：重大调整生效日 ≥ 公示日 + 30 天（§6.2），
-create_rule_version 强制校验；已发 offer 的 match_breakdown.rule_version
-永指当时版本（版本切换不回写，§8.3 P0-8 验收判据）。
+权重唯一来源是版本表：Stage B 权重、等级映射分、五席位比例（``five_seat``
+块）全部进 rule_snapshot JSON，实现代码只准引用，不许散落硬编码；旧四席位
+``seat_shares`` 键不再投影（三仓审计 R2 资金-分账：比例唯一来源 = 快照
+``five_seat`` 块，缺块由结算面 fail-closed）。改规则 = 新版本 + 公示：
+重大调整生效日 ≥ 公示日 + 30 天（§6.2），create_rule_version 强制校验；
+已发 offer 的 match_breakdown.rule_version 永指当时版本（版本切换不回写，
+§8.3 P0-8 验收判据）。
 """
 
 from __future__ import annotations
@@ -16,13 +18,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fde_api.auth.models import ROLE_ADMIN, User
+from fde_api.dispatch.baseline import FIVE_SEAT_BASELINE_SNAPSHOT
 from fde_api.dispatch.errors import DispatchServiceError
 from fde_api.dispatch.models import DispatchRuleVersion
 from fde_api.projects.events import record_event
 from fde_api.system_configuration import DISPATCH_CONSTANTS
 
-# rule_snapshot 必备节（§4.3/§6.2/§7.1 快照内容清单）
-REQUIRED_SNAPSHOT_KEYS = ("stage_b_weights", "level_score_map", "seat_shares")
+# rule_snapshot 必备节（§4.3/§6.2/§7.1 快照内容清单；审计 R2 后席位节 =
+# ``five_seat`` 块，旧 ``seat_shares`` 键废止）
+REQUIRED_SNAPSHOT_KEYS = ("stage_b_weights", "level_score_map", "five_seat")
 
 _VERIFIER_ROLES = {ROLE_ADMIN}
 
@@ -35,13 +39,19 @@ def _require_actor_admin(actor: User) -> None:
 
 
 def default_rule_snapshot() -> dict[str, Any]:
-    """首版快照 = DISPATCH_CONSTANTS 的规则节投影（发布时显式落库，此后
-    常量与版本解耦：版本表才是 active 口径的唯一来源）。
-    冷启动档已废止（ADR-011 §3.9 补充拍板 11；F 线 T2）——两键不再投影。"""
+    """首版快照 = DISPATCH_CONSTANTS 的规则节投影＋五席位初始基线块（发布时
+    显式落库，此后常量与版本解耦：版本表才是 active 口径的唯一来源）。
+    冷启动档已废止（ADR-011 §3.9 补充拍板 11；F 线 T2）——两键不再投影；
+    ``five_seat`` 块取 T2 初始基线常量（与迁移种子三方闸逐位一致，审计 R2
+    资金-分账：旧 ``seat_shares`` 35/5/20/40 键废止，不再投影）。"""
+    five_seat = FIVE_SEAT_BASELINE_SNAPSHOT["five_seat"]
     return {
         "stage_b_weights": dict(DISPATCH_CONSTANTS["stage_b_weights"]),
         "level_score_map": dict(DISPATCH_CONSTANTS["level_score_map"]),
-        "seat_shares": dict(DISPATCH_CONSTANTS["seat_shares"]),
+        "five_seat": {
+            "platform_share_percent": five_seat["platform_share_percent"],
+            "pool_shares": dict(five_seat["pool_shares"]),
+        },
         "top_n": DISPATCH_CONSTANTS["top_n"],
     }
 

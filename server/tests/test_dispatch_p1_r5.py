@@ -107,7 +107,12 @@ def _active_rule(db_session, **overrides) -> DispatchRuleVersion:
             {
                 "stage_b_weights": {"level": 40, "industry": 30, "sla": 20, "geo_remote": 10},
                 "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
-                "seat_shares": {"platform": 35, "region": 5, "city": 20, "delivery": 40},
+                # 五席位初始基线口径（审计 R2 后旧 seat_shares 键废止——结算面
+                # 只认 five_seat 块，缺块 fail-closed 422）
+                "five_seat": {
+                    "platform_share_percent": 30,
+                    "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+                },
             },
         ),
         effective_at=datetime.now(timezone.utc) - timedelta(days=1),
@@ -482,7 +487,10 @@ def test_scenario_b_weighted_and_reproducible(db_session):
             rule_snapshot={
                 "stage_b_weights": {"level": 10, "industry": 30, "sla": 20, "geo_remote": 40},
                 "level_score_map": {"L1": 40, "L2": 60, "L3": 80, "L4": 100},
-                "seat_shares": {"platform": 35, "region": 5, "city": 20, "delivery": 40},
+                "five_seat": {
+                    "platform_share_percent": 30,
+                    "pool_shares": {"lead": 30, "delivery": 50, "county": 10, "province": 10},
+                },
             },
             effective_at=datetime.now(timezone.utc) - timedelta(days=1),
         )
@@ -523,10 +531,12 @@ def test_scenario_c_no_auto_dispatch_and_event(db_session):
 def test_match_requires_published_rule_version(db_session):
     """留注⑬：无公示规则版本 → 422 rule_version_required（§11.1 降级态）。
 
-    F 线 T2 起基线行常驻 active ⇒ 降级态改为显式构造（先退役在场 active）。"""
-    retire_active_rule_versions(db_session)
+    F 线 T2 起基线行常驻 active ⇒ 降级态改为显式构造（发布后再退役——
+    审计 R2 资金-分账后发布面缺 five_seat 快照会先 422 fail-closed，
+    降级态只能在发布完成后构造）。"""
     admin, package = _onsite_package(db_session)
     publish_package(db_session, actor=admin, package_id=package.id)
+    retire_active_rule_versions(db_session)
     good = _user("r5.noversion", role="fde_engineer")
     _profile(db_session, good, level="L2", module_tags=["pre_diagnosis"],
              industry_tags=["制造业"], home_city="广州")

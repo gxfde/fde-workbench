@@ -187,7 +187,7 @@ def test_snapshot_frozen_after_publish(db_session):
     frozen_hash = package.snapshot_hash
     frozen_amount = package.delivery_seat_amount
     assert frozen_hash is not None
-    assert frozen_amount == Decimal("8000.00")  # 20000 × 40%
+    assert frozen_amount == Decimal("7000.00")  # 20000 × 35%（五席位交付席位；审计 R2）
 
     # 发布后改真相层（直接 ORM 模拟方案/报价演进）
     solution.design_markdown = "# 改过的设计"
@@ -470,8 +470,8 @@ def test_package_response_field_whitelist(api_context):
         "eval_suite_refs",
         "hq_card_keys",
     }
-    # 金额字段只允许 delivery_seat_amount（=final_amount×40%，发布物化）
-    assert payload["delivery_seat_amount"] == 8000.0
+    # 金额字段只允许 delivery_seat_amount（=final_amount×35% 五席位交付席位，发布物化）
+    assert payload["delivery_seat_amount"] == 7000.0
     forbidden_fragments = ("final_amount", "quote_low", "quote_high", "b_layer_score",
                            "labor_cost", "total_cost", "formula_price", "received",
                            "invoice", "enterprise_name", "contact", "phone")
