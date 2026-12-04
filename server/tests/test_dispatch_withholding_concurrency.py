@@ -79,9 +79,10 @@ def test_withholding_waits_for_other_project_then_reads_committed_tax(db_session
     db_session.commit()
 
     blocked = _controlled_overlap(engine, first, second, commit=commit)
-    # 每笔交付收入 40,000 元。首笔 810 元，两笔累计跨档后应预扣 3,380 元。
+    # 每笔交付收入 35,000 元（五席位投影：100,000×70%×50%；审计 R2）。
+    # 首笔 690 元，两笔累计跨档后应预扣 2,580 元。
     assert _taxes(db_session, first, second) == (
-        [Decimal("810"), Decimal("2570")] if commit else [Decimal("0"), Decimal("810")]
+        [Decimal("690"), Decimal("1890")] if commit else [Decimal("0"), Decimal("690")]
     )
     assert blocked, "第二项目未等待首笔事务结束"
 
@@ -103,9 +104,9 @@ def test_withholding_year_follows_acceptance_across_new_year(db_session, engine)
     assert not _controlled_overlap(engine, previous, first)
     db_session.execute(text("SET LOCAL TIME ZONE 'Pacific/Kiritimati'"))
     _accrue(db_session, second)
-    # 本年两笔跨月，累计税额 2,880 元，减去首笔 810 元。
+    # 本年两笔跨月，累计税额 2,080 元，减去首笔 690 元。
     assert _taxes(db_session, previous, first, second) == [
-        Decimal("810"), Decimal("810"), Decimal("2070"),
+        Decimal("690"), Decimal("690"), Decimal("1390"),
     ]
 
 
