@@ -378,6 +378,8 @@ function parseUser(value: unknown): UserDto {
     role: value.role,
     mustChangePassword: value.must_change_password,
     isActive: value.is_active,
+    // R3·B-5：注册入口（可选字段——旧响应缺键则不新增键，保持载荷形状稳定）。
+    ...(typeof value.registration_entry === "string" ? { registrationEntry: value.registration_entry } : {}),
   }
 }
 

@@ -17,6 +17,8 @@ export type AppRoute =
   | { kind: "partner-operations" }
   /** M3 候选 5（C2 批次）：导师训练队列（登录即可；非导师呈现空态）。 */
   | { kind: "mentor-queue" }
+  /** R3·B-5：注册后按角色首屏引导（登录即可；viewer 三角色诚实 CTA）。 */
+  | { kind: "guide" }
   | { kind: "enterprise-register" }
   /** 四入口统一注册页（公开面；与 #enterprise-register 同组件）。 */
   | { kind: "register"; entry?: "enterprise" | "founder" | "deliverer" | "partner" }
@@ -86,6 +88,8 @@ export function parseHashRoute(hash: string): AppRoute {
   if (hash === "#partner/operations") return { kind: "partner-operations" }
   // M3 候选 5（C2 批次）：导师训练队列（登录即可；非导师 403 呈现空态）
   if (hash === "#mentor/queue") return { kind: "mentor-queue" }
+  // R3·B-5：注册后按角色首屏引导
+  if (hash === "#guide") return { kind: "guide" }
   if (hash === "#enterprise-register") return { kind: "enterprise-register" }
   if (hash === "#register") return { kind: "register" }
   if (hash === "#register?entry=enterprise") return { kind: "register", entry: "enterprise" }
@@ -218,6 +222,7 @@ export function routeHash(route: AppRoute): string {
     case "commercial-ops": return "#commercial-ops"
     case "partner-operations": return "#partner/operations"
     case "mentor-queue": return "#mentor/queue"
+    case "guide": return "#guide"
     case "enterprise-register": return "#enterprise-register"
     case "register": return route.entry ? `#register?entry=${route.entry}` : "#register"
     case "public-try": return route.role ? `#try/${route.role}` : "#try"

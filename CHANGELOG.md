@@ -2,6 +2,15 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — R3 批 1：注册后按角色首屏引导＋注册入口透出＋伙伴席位人工通道引导（2026-12-05）
+
+- goal-audit R3 解锁（三件事按推荐拍板：B-5 做按角色首屏／B-2′ 不做自助售卖、维持人工通道／漏斗-3 重建决策记录后再开工）。本轮＝R3 批 1（B-5＋B-2′＋漏斗-3 口径件）；漏斗-3 三批实施待重建决策记录确认后逐批开工。
+- **服务端**：`/auth/login`、`/auth/me`、refresh/change-password 的 user 载荷补 `registration_entry`（M3a 评审承诺字段落地——user_registrations 现成；无行＝存量/admin 建号 ⇒ null）。前端据此区分 viewer 注册者身份，**不改角色矩阵**（红线⑤）。NEW `server/tests/test_auth_registration_entry.py` 3 例（registered founder ⇒ founder／无行 ⇒ null／login 载荷携带 partner）；`test_auth_api.py` 两处精确断言换代。
+- **桌面 B-5**：NEW `#guide` 角色首屏引导页（`RoleGuidePage`）——仅 **viewer＋注册入口 founder/deliverer/partner** 在「页面初始 hash 为空」的登录落地场景自动导入一次（sessionStorage 打点 `fde_guide_seen_v1`，之后不拦截任何手动导航；企业/平台侧零变化）。CTA 全部**诚实可达**：founder＝免费诊断（diag 域外链）＋沙盘演练＋正式报备人工通道（不伪造自助入口）；deliverer＝接单沙盘＋能力自证**如实声明自助入口本期未开放走人工通道**（定向审计已证 #dispatch/profiles 为 admin 控制台）；partner＝#partner/operations 真实自助＋开通人工通道。NEW `desktop/tests/renderer/role-guide.test.tsx` 4 例（三角色卡＋shouldAutoGuide 判定矩阵：非 viewer／无入口／非空 hash／已打点一律不导入）。
+- **桌面 B-2′**：伙伴运营台阶梯目录节补「席位与区域开通本期不提供自助购买」人工通道引导（零后端；费用与条件以经复核书面材料为准，不报分成比例）。
+- **漏斗-3 口径件**：NEW `docs/commercialization/线索受理与USCC去重口径-决策记录-重建版-2026-12-05.md`——原 12-03 决策记录（未跟踪档）失联后的重建版：不合并大表、新增 `lead_intakes` 受理层三批（P1 表单→池／P2 注册→池／P3 认领→项目）＋USCC 去重只做受理层标记；三处待确认点列明，确认后逐批实施。
+- 验证：typecheck（node+web）零错；桌面定向 7 套件 **46 passed**（role-guide／login／enterprise-register／public-role-try／verify-email／partner-operations／enterprise-space）；服务端 auth 邻域 **test_auth_api 33＋test_auth_registration_entry 3＋test_registration_surface＋rate_limit 全绿**。口径：+1 路由（`#guide`，登录即可）＋0 迁移＋0 表。
+
 ## [未发布] — 免注册体验中心改造为「仿真沙盘」（goal-trydemo，2026-12-04）
 
 - **为什么**：`app.fde18.com` 注册制试用已开闸，但 `#try` 免登录体验页原为「4 张静态卡片＋1 个本地表单」，访客读完不知道系统长什么样、转化只靠文字描述。本轮把体验页改造成**纯前端仿真工作台沙盘**——三个角色各自可点、可走流程、有状态变化，访客像「预先玩了一遍真系统」。

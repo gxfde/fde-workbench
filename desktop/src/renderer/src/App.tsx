@@ -5,6 +5,7 @@ import { BridgePage } from "./bridge/BridgePage"
 import { DispatchPage } from "./dispatch/DispatchPage"
 import { ChangePasswordPage } from "./auth/ChangePasswordPage"
 import { LoginPage } from "./auth/LoginPage"
+import { RoleGuidePage, markGuideSeen, shouldAutoGuide } from "./auth/RoleGuidePage"
 import { VerifyEmailPage } from "./auth/VerifyEmailPage"
 import { DangerConfirmProvider } from "./common/DangerConfirmProvider"
 import { ConfirmProvider } from "./common/ConfirmProvider"
@@ -59,6 +60,10 @@ export function App() {
   )
 }
 
+// R3·B-5：页面加载时的初始 hash（模块级快照）——首屏导入只看「用户是否
+// 从空白落地进来的」，后续导航不参与判定（避免把用户从目标页拽走）。
+const INITIAL_HASH = window.location.hash
+
 function AuthenticatedApp() {
   const { status, user } = useAuth()
   const route = useHashRoute()
@@ -69,6 +74,15 @@ function AuthenticatedApp() {
       window.location.hash = routeHash(permittedRoute)
     }
   }, [permittedRoute, route, user])
+
+  // R3·B-5：注册后按角色首屏导入——仅登录落地的空 hash 触发一次（打点后
+  // 不再自动导入；企业/平台侧不导入）。打点放在本处与引导页挂载两处兜底。
+  useEffect(() => {
+    if (status !== "authenticated" || !user) return
+    if (!shouldAutoGuide(user, INITIAL_HASH)) return
+    markGuideSeen()
+    window.location.hash = "#guide"
+  }, [status, user])
 
   if (status === "loading") {
     return <main className="loading-page"><Loading label="正在加载工作台…" /></main>
@@ -120,6 +134,7 @@ function RoutePage({ route }: { route: AppRoute }) {
   if (route.kind === "commercial-ops") return <CommercialOpsPage />
   if (route.kind === "partner-operations") return <PartnerOperationsPage />
   if (route.kind === "mentor-queue") return <MentorQueuePage />
+  if (route.kind === "guide") return <RoleGuidePage />
   if (route.kind === "enterprise-register") return <EnterpriseRegisterPage initialEntry="enterprise" />
   if (route.kind === "register") return <EnterpriseRegisterPage initialEntry={route.entry} />
   if (route.kind === "public-try") return <PublicRoleTryPage initialRole={route.role} />

@@ -210,6 +210,19 @@ def _required_strings(
 
 
 def _serialize_user(user: User) -> dict[str, Any]:
+    # R3·B-5（2026-12-05）：注册入口透出（M3a 评审承诺字段）——user_registrations
+    # 现成；无行＝存量/admin 建号 ⇒ null。前端按它区分 viewer 注册者身份
+    # （founder/deliverer/partner 首屏引导），不改角色矩阵。懒导入防包环。
+    from sqlalchemy import select  # noqa: PLC0415
+
+    from fde_api.extensions import db  # noqa: PLC0415
+    from fde_api.registration.models import UserRegistration  # noqa: PLC0415
+
+    # H-05 会话纪律：with 形态（用毕即还池），不落裸赋值。
+    with db.session() as session:
+        registration_entry = session.scalar(
+            select(UserRegistration.entry).where(UserRegistration.user_id == user.id)
+        )
     return {
         "id": user.id,
         "username": user.username,
@@ -218,6 +231,7 @@ def _serialize_user(user: User) -> dict[str, Any]:
         # 多客户 M2：注册生命周期字段（email 可空＝存量/admin 建号用户）。
         "email": user.email,
         "registration_state": user.registration_state,
+        "registration_entry": registration_entry,
         "must_change_password": user.must_change_password,
         "is_active": user.is_active,
     }

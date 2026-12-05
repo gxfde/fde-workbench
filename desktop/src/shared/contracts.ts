@@ -15,6 +15,8 @@ export interface UserDto {
   role: UserRole
   mustChangePassword: boolean
   isActive: boolean
+  /** R3·B-5：注册入口（founder/deliverer/partner/enterprise）——存量/admin 建号账号为 null/缺省。 */
+  registrationEntry?: string | null
 }
 
 export interface ApiErrorDto {

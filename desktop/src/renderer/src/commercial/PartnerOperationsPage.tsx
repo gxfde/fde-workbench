@@ -330,6 +330,16 @@ export function PartnerOperationsPage() {
             {GATE_STATUS_LABELS[gateStatus] || "售卖闸状态未知"}；目录可见 ≠ 可签约（开启在平台侧）。
           </span>
         </div>
+        {/* R3·B-2′（2026-12-05 拍板「不做自助售卖」）：席位/区域开通本期无自助购买
+            入口——零支付网关、合规未签；引导走人工通道，费用与条件以经复核的
+            书面材料为准（ADR-011 口径纪律：只谈流程，不报分成比例）。 */}
+        <p className="muted">
+          席位与区域开通本期不提供自助购买：请通过官网{" "}
+          <a href="https://fde18.com/contact/" target="_blank" rel="noreferrer">
+            联系平台
+          </a>{" "}
+          或与运营对接，按区域能级以经复核的书面材料办理。
+        </p>
         <ul className="dispatch-package-list">
           {tiers.map((tier) => (
             <li key={tier.tier_code} className="dispatch-package-card">
