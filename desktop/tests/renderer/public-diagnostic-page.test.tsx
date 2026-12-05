@@ -364,7 +364,9 @@ describe("获客诊断访客界面（公开面）", () => {
     expect(screen.getByText(/识别：报价瓶颈已识别/)).toBeVisible()
 
     const leadCall = calls.find((item) => item.path.endsWith("/session/lead"))
-    expect(leadCall?.body).toEqual({ contact: "13800000000", consent: true })
+    // 服务端契约：contact 必须是对象（2026-12-05 修复——原先这里钉的是扁平形状，
+    // 与服务端嵌套要求不一致，线上留资恒 400、报告永不生成，CI 却一直绿）。
+    expect(leadCall?.body).toEqual({ contact: { contact: "13800000000", consent: true } })
     const reportCall = calls.find((item) => item.path.endsWith("/session/report"))
     expect(reportCall?.headers?.["x-diagnostic-token"]).toBe("tok-123")
     // 恰一跳轮询即就绪（未空转）。

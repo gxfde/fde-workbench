@@ -323,6 +323,50 @@ def test_lead_capture_stores_contact_and_gates_report(diag_client):
     assert after["lead_captured"] is True
 
 
+def test_lead_capture_accepts_flat_payload(diag_client):
+    """扁平载荷也要能留资（2026-12-05 修复：线上前端发的是扁平形状）。
+
+    回归背景：前端发 {contact, name?, region?, consent}，本路由原先只认嵌套
+    contact 对象 ⇒ 线上留资恒 400、完整报告永不生成；两侧测试各钉一种形状，
+    CI 一直绿。本用例钉住「两种形状都收」。
+    """
+    token = _create(diag_client)
+    _assess(diag_client, token, FIRST_SCREEN_READY)
+    response = diag_client.post(
+        "/api/v1/diagnostics/session/lead",
+        json={"contact": "13800000000", "name": "厂长", "consent": True},
+        headers={TOKEN_HEADER: token},
+    )
+    assert response.status_code == 200
+    assert response.get_json()["data"]["lead_captured"] is True
+
+
+def test_lead_capture_flat_payload_still_requires_consent(diag_client):
+    """扁平载荷同样受同意闸约束（收敛成嵌套后仍走同一套校验）。"""
+    token = _create(diag_client)
+    _assess(diag_client, token, FIRST_SCREEN_READY)
+    response = diag_client.post(
+        "/api/v1/diagnostics/session/lead",
+        json={"contact": "13800000000"},
+        headers={TOKEN_HEADER: token},
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"]["code"] == "consent_required"
+
+
+def test_lead_capture_rejects_missing_contact(diag_client):
+    """既不是字符串也不是对象 ⇒ 仍是 invalid_contact（不因兼容而放宽）。"""
+    token = _create(diag_client)
+    _assess(diag_client, token, FIRST_SCREEN_READY)
+    response = diag_client.post(
+        "/api/v1/diagnostics/session/lead",
+        json={"consent": True},
+        headers={TOKEN_HEADER: token},
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"]["code"] == "invalid_contact"
+
+
 # ── 配额闸 ───────────────────────────────────────────────────────────
 
 
