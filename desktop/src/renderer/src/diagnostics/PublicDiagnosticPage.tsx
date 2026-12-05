@@ -185,10 +185,14 @@ export function PublicDiagnosticPage() {
     setError("")
     try {
       const leadResult = await call<SessionState>(DIAGNOSTIC_LEAD_URL, "POST", {
-        contact: contact.trim(),
-        ...(leadName.trim() ? { name: leadName.trim() } : {}),
-        ...(leadRegion.trim() ? { region: leadRegion.trim() } : {}),
-        consent: true,
+        // 服务端契约：contact 必须是对象（2026-12-05 修复——原先发扁平形状，
+        // 线上留资恒 400「contact 必须是对象。」、完整报告永不生成）。
+        contact: {
+          contact: contact.trim(),
+          ...(leadName.trim() ? { name: leadName.trim() } : {}),
+          ...(leadRegion.trim() ? { region: leadRegion.trim() } : {}),
+          consent: true,
+        },
       })
       if (!leadResult.ok) {
         setError(leadResult.message)

@@ -132,6 +132,17 @@ def capture_lead_route():
     service.ensure_enabled()
     body = _payload()
     contact = body.get("contact")
+    if isinstance(contact, str):
+        # 兼容扁平载荷（2026-12-05 修复）：线上前端发的是
+        # {contact, name?, region?, consent}，本路由原先只认嵌套 contact 对象，
+        # 于是留资恒 400「contact 必须是对象。」、报告永不生成（两侧测试各钉一种
+        # 形状，CI 一直绿）。此处把扁平收敛成嵌套，嵌套形状的行为完全不变。
+        contact = {
+            "contact": contact,
+            "name": body.get("name"),
+            "region": body.get("region"),
+            "consent": body.get("consent"),
+        }
     if not isinstance(contact, dict):
         raise service.DiagnosticsServiceError(
             "invalid_contact", "contact 必须是对象。", 400
