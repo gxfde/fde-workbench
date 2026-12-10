@@ -386,6 +386,18 @@ def register_account(
             "request_id": request_id if isinstance(request_id, str) else None,
         },
     )
+    # P2：受理层线索写入（同事务——注册失败则线索也不落）。
+    # 懒导入防包环（registration → leads 顶层互引会引入新环；
+    # 函数内延迟导入是本仓库既有的环规避惯例）。
+    from fde_api.leads.service import record_registration_lead
+
+    record_registration_lead(
+        session,
+        user_id=user.id,
+        email=normalized_email,
+        display_name=user.display_name,
+        subject_key=subject_key,  # 企业入口已 normalize；非企业入口为 None
+    )
     data["entry"] = entry
     data["email"] = normalized_email
     data["registration_state"] = user.registration_state
