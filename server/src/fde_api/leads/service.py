@@ -292,3 +292,57 @@ def assert_source_in_closure(source: str) -> None:
         raise LeadIntakeServiceError(
             "invalid_source", "source 只接受 " + "/".join(LEAD_INTAKE_SOURCES) + "。"
         )
+
+
+def record_registration_lead(
+    session: Session,
+    *,
+    user_id: str,
+    email: str | None,
+    display_name: str | None,
+    subject_key: str | None,
+) -> LeadIntake:
+    """P2：注册事务内同事务写 lead_intakes(source='registration')。
+
+    调用方持有外层事务（``register_account`` 的调用者负责 ``session.begin()``）；
+    本函数不自开事务，直接在外层事务内写库——注册失败则线索也不落（原子）。
+
+    USCC 去重语义与 P1 一致：同 USCC 在任一已有行（无论 source）→ 合并（计数
+    递增＋补写 registration_user_id）；无 USCC 或未命中 → 新建
+    ``source='registration'`` 行。企业入口的 ``subject_key`` 即规范化 USCC；
+    个人入口（founder/deliverer/partner）无 subject_key，不去重。
+    """
+    now = datetime.now(UTC)
+    uscc = subject_key  # 企业入口的 subject_key 已经过 normalize_subject_key
+    existing: LeadIntake | None = None
+    if uscc:
+        # 全局唯一索引跨 source——先查防 IntegrityError（同 P1 import_contact_form 口径）
+        existing = session.scalars(
+            select(LeadIntake).where(LeadIntake.uscc == uscc).limit(1)
+        ).first()
+    if existing is not None:
+        # 合并：计数递增 + 补写联系面（取最新）
+        existing.submit_count += 1
+        existing.last_submitted_at = now
+        if display_name:
+            existing.contact_name = display_name
+        if email:
+            existing.contact_channel = email
+        # 补写 registration_user_id（首次注册时补填；二次注册重合并不覆盖）
+        if existing.registration_user_id is None:
+            existing.registration_user_id = user_id
+        session.flush()
+        return existing
+    intake = LeadIntake(
+        source="registration",
+        status="new",
+        uscc=uscc,
+        contact_name=display_name,
+        contact_channel=email,
+        registration_user_id=user_id,
+        submit_count=1,
+        last_submitted_at=now,
+    )
+    session.add(intake)
+    session.flush()
+    return intake
