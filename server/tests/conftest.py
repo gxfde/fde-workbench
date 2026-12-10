@@ -735,6 +735,10 @@ def db_session(app) -> Session:
         __import__(
             "fde_api.diagnostics.models", fromlist=["LeadDiagnosticChannelLink"]
         ).LeadDiagnosticChannelLink,
+        # 漏斗-3 P1：线索受理层。``registration_user_id``/``diag_claim_id``/
+        # ``dedupe_of_id`` 均 **FK RESTRICT**——必须先于 users 与诊断簇清理；
+        # **零外键指向 projects**（线索 ≠ 项目，metadata 扫描钉死）。
+        __import__("fde_api.leads.models", fromlist=["LeadIntake"]).LeadIntake,
         # 获客诊断 T-10a：匿名诊断会话行。唯一外键指向 users（claimed_by，
         # **FK SET NULL**）——必须先于 users 清理；**零外键指向 projects**
         # （线索 ≠ 项目，metadata 扫描钉死）。

@@ -2,6 +2,15 @@
 
 本文件记录 FDE Workbench 开源版本的主要变化。版本号遵循语义化版本规范；首次公开源码版本为 `v0.1.0`。
 
+## [未发布] — 漏斗-3 P1：线索受理层 `lead_intakes`（表单→池，运营手动导入 CLI）＋#648 补账（2026-12-10）
+
+- **OWNER 拍板（2026-12-10 交互式「按推荐」）**：漏斗-3 三处待确认点全落推荐项——P1 接入形态＝**运营手动导入 CLI 先行**（零新公网面；改 webhook 须另走公网部署闸拍板）／运营呈现＝**先 CLI 后桌面页**（桌面运营页后批）／**只做 USCC 去重**（无 USCC 线索不做联系方式去重），掩码口径 `9111****XY`。
+- **NEW `fde_api/leads/` 线索受理层**（决策记录重建版 §1 四条口径全落地）：`lead_intakes` 独立受理层（**不合并大表**；**零外键指向 projects**——metadata 扫描钉死）；三路同收状态机 `new → pooled → converted / rejected`（P1 只接线 `contact_form`；P2 注册→池／P3 认领→项目随各自批次，`registration_user_id`／`diag_claim_id`／`dedupe_of_id` 为预置指针位）；USCC 去重只做受理层标记——**部分唯一 `(uscc) WHERE uscc IS NOT NULL` DB 兜底并发**，同键重复提交不新开行、原行 `submit_count` 递增＋联系面取最新提交，**额度闸不在此复制**（一主体一份免费额度仍在认领面 quota_service）；零外发（只写库、只被运营读，不发信不变更外部状态）。
+- **服务端**：NEW 迁移 `d5e8a2c4f7b1`（挂 `a7c9e1f3b5d7` 保单头；新建表零存量回填风险）；admin 只读 `GET /api/v1/leads/intakes`（admin 门＋`source/status/limit` 闭集校验；**USCC 只出 `uscc_masked` 掩码键、18 位明文零命中机械钉**；人工管理面不进 api_catalog，沿 ops/todos 先例）；`migrations/env.py` 补 `leads.models` 导入（autogenerate metadata 完整性——缺导入会使 alembic check 误判 removed table）。
+- **CLI 两命令**：`flask leads-import-contact-form <jsonl>`（运营手动导入官网 /contact/ 表单导出——每行 `contact`*＋`consent`*〔true 硬闸〕＋`uscc`?〔mod-31 校验位必过，复用商业域 `normalize_subject_key` 同规〕＋`name/region/submitted_at/message` 白名单投影，映射外键不落库；行级错误不阻断整批）；`flask leads-set-status <id> <status> [--converted-type/--converted-id/--note]`（状态机闭集：converted/rejected 终态不出边、new→converted 捷径拒绝、converted 缺指针位 400）。
+- **测试**：NEW `server/tests/test_lead_intakes_p1.py` 12 例（CLI 批导入／去重合并／部分唯一 backstop／consent 硬闸／白名单投影／掩码零明文／鉴权矩阵／过滤闭集／状态机／零外键 projects／CHECK 闭集）；conftest 清库序补 `LeadIntake`（先于 users 与诊断簇）；`test_migrations.py` HEAD_REVISION 换代 `d5e8a2c4f7b1`＋已知 revision 计数 107。验证：P1 12/12＋迁移 32/32＋结构同步 5/5＋邻域（注册面／auth／diag／蓝图注册／H-05 会话守卫／架构纯净／CLI／行数预算／目录钉）全绿；ruff 清；mypy 基线零新增。口径：**580 路由／60 蓝图／174 表／107 迁移单头 `d5e8a2c4f7b1`**（inventory＋route CSV＋archify 四闸＋preview 整页实拍已刷新）。
+- **#648 补账（随轮，非独立节）**：2026-12-06 合并的 diag 留资热修 PR 未带 CHANGELOG 节（DoD 缺口，本段补账）——`diagnostics/routes.py` 兼容扁平载荷 `{contact, name?, region?, consent}`（线上前端发扁平、原路由只认嵌套 ⇒ 留资恒 400、完整报告永不生成的真缺陷修复；嵌套形状行为零变化）＋桌面 `PublicDiagnosticPage.tsx` 12 行适配＋双侧测试（`test_diagnostics_mvp.py` +44 行／`public-diagnostic-page.test.tsx`）。
+
 ## [未发布] — R3 批 1：注册后按角色首屏引导＋注册入口透出＋伙伴席位人工通道引导（2026-12-05）
 
 - goal-audit R3 解锁（三件事按推荐拍板：B-5 做按角色首屏／B-2′ 不做自助售卖、维持人工通道／漏斗-3 重建决策记录后再开工）。本轮＝R3 批 1（B-5＋B-2′＋漏斗-3 口径件）；漏斗-3 三批实施待重建决策记录确认后逐批开工。

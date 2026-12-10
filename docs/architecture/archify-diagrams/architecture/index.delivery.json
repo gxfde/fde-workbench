@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "5ea56f21-2104-4ea6-b22c-75cc2f893894",
+  "receiptId": "413579b0-52ff-4af2-83e5-1ae662d7f410",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "D:\\test\\fde-wt-ecosystem-m3c5\\docs\\architecture\\archify-diagrams\\architecture\\candidate.json",
-  "output": "D:\\test\\fde-wt-ecosystem-m3c5\\docs\\architecture\\archify-diagrams\\architecture\\index.html",
+  "input": "D:\\test\\fde-wt-funnel3p1\\docs\\architecture\\archify-diagrams\\architecture\\candidate.json",
+  "output": "D:\\test\\fde-wt-funnel3p1\\docs\\architecture\\archify-diagrams\\architecture\\index.html",
   "specification": {
-    "sha256": "6ffb3dc3e7fabd3e4e219ffd1fd24aab447c9eda22d28cbf9381e7b54cbfc6cb",
+    "sha256": "f09d871517befba79c3f69e89d553b3625a3c97f7cf2516658678dc742899c1b",
     "bytes": 12338
   },
   "artifact": {
-    "sha256": "245cf5d81a71601bf55aada43a66e6d33e3d535eb73cfeb9f5a71b35106be272",
+    "sha256": "725cb047b5f970d03b6e14837ef284b70b4562781596eba519c9f70074635e0b",
     "bytes": 845372
   }
 }

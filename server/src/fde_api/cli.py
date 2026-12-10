@@ -497,6 +497,83 @@ def register_cli(app: Flask) -> None:
         if summary.get("created"):
             click.echo(f"review tickets created: {summary['created']}")
 
+    @app.cli.command("leads-import-contact-form")
+    @click.argument("path", type=click.Path(exists=True, dir_okay=False))
+    def leads_import_contact_form_command(path: str) -> None:
+        """运营手动导入官网 /contact/ 表单导出（JSONL）→ lead_intakes（漏斗-3 P1）。
+
+        每行一个 JSON 对象：contact*（必填联系方式）、consent*（必须 true）、
+        uscc?（18 位统一社会信用代码，mod-31 校验位必过）、name?、region?、
+        submitted_at?、message?（映射外键不落库）。同 USCC 重复提交不新开行
+        （原行 submit_count 递增）；无 USCC 行每条一行。行级错误不阻断整批
+        ——合法行照常导入，错误逐行列出（摘要 JSON 打到 stdout）。
+        """
+        import json as _json
+
+        from fde_api.leads.service import import_contact_form_entries
+
+        entries: list[object] = []
+        parse_errors: list[dict[str, object]] = []
+        with open(path, encoding="utf-8") as handle:
+            for line_no, line in enumerate(handle, start=1):
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                try:
+                    entries.append(_json.loads(stripped))
+                except _json.JSONDecodeError as error:
+                    parse_errors.append(
+                        {"line": line_no, "code": "invalid_json", "message": str(error)}
+                    )
+        session = db.session()
+        try:
+            with session.begin():
+                summary = import_contact_form_entries(session, entries)
+        finally:
+            session.close()
+        summary["errors"] = parse_errors + summary["errors"]
+        click.echo(_json.dumps(summary, ensure_ascii=False, indent=2))
+
+    @app.cli.command("leads-set-status")
+    @click.argument("intake_id", type=str)
+    @click.argument("status", type=click.Choice(["new", "pooled", "converted", "rejected"]))
+    @click.option("--converted-type", type=click.Choice(["project", "opportunity"]), default=None)
+    @click.option("--converted-id", type=str, default=None)
+    @click.option("--note", type=str, default=None)
+    def leads_set_status_command(
+        intake_id: str,
+        status: str,
+        converted_type: str | None,
+        converted_id: str | None,
+        note: str | None,
+    ) -> None:
+        """运营流转线索受理状态（new→pooled→converted/rejected；终态不出边）。"""
+        import json as _json
+
+        from fde_api.leads.service import (
+            LeadIntakeServiceError,
+            serialize_intake,
+            set_intake_status,
+        )
+
+        session = db.session()
+        try:
+            with session.begin():
+                row = set_intake_status(
+                    session,
+                    intake_id,
+                    status,
+                    converted_type=converted_type,
+                    converted_id=converted_id,
+                    ops_note=note,
+                )
+                payload = serialize_intake(row)
+        except LeadIntakeServiceError as error:
+            raise click.ClickException(f"{error.code}: {error.message}") from None
+        finally:
+            session.close()
+        click.echo(_json.dumps(payload, ensure_ascii=False, indent=2))
+
 
 def _reconcile_jobs(queue: object) -> None:
     """One reconciliation sweep; never allowed to kill the worker loop."""
