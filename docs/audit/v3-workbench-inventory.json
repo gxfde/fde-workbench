@@ -1,10 +1,10 @@
 {
- "route_count": 579,
- "blueprint_count": 59,
- "table_count": 173,
- "revision_count": 106,
+ "route_count": 580,
+ "blueprint_count": 60,
+ "table_count": 174,
+ "revision_count": 107,
  "heads": [
-  "a7c9e1f3b5d7"
+  "d5e8a2c4f7b1"
  ],
  "roots": [
   "ebb003a5c3a8"
@@ -563,6 +563,14 @@
    "add_column_tables": [
     "data_profiles"
    ]
+  },
+  "d5e8a2c4f7b1": {
+   "file": "d5e8a2c4f7b1_lead_intakes_p1.py",
+   "down_revision": "a7c9e1f3b5d7",
+   "create_tables": [
+    "lead_intakes"
+   ],
+   "add_column_tables": []
   },
   "d5f9a3c7e1b4": {
    "file": "d5f9a3c7e1b4_commercial_g3_revenue_ledger.py",

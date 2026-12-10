@@ -30,6 +30,7 @@ _BLUEPRINT_SPECS: tuple[tuple[str, str], ...] = (
     ("fde_api.health", "health_blueprint"),
     ("fde_api.auth.routes", "auth_blueprint"),
     ("fde_api.registration.routes", "registration_blueprint"),  # 多客户 M2 四入口注册
+    ("fde_api.leads.routes", "leads_blueprint"),  # 漏斗-3 P1 线索受理层（admin 只读）
     ("fde_api.ai.routes", "ai_blueprint"),
     ("fde_api.users", "users_blueprint"),
     ("fde_api.system_configuration", "blueprint"),
