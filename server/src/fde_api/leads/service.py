@@ -346,3 +346,81 @@ def record_registration_lead(
     session.add(intake)
     session.flush()
     return intake
+
+
+def record_diag_claim_lead(
+    session: Session,
+    *,
+    diag_claim_id: str,
+    contact_name: str | None,
+    contact_channel: str | None,
+    subject_key: str | None,
+    uscc: str | None = None,
+) -> LeadIntake:
+    """P3：诊断认领生效时同事务写 lead_intakes(source='diag_claim')。
+
+    调用方（``diagnostics.claim_service.accept_claim``）持有外层事务；本函数
+    不自开事务——认领裁定失败则线索也不落（原子）。
+
+    ``diag_claim_id`` 挂诊断认领单指针（P3 预置列）；``subject_key`` 为认领方
+    声明的主体标识（规范化 USCC 时走跨来源去重合并，同 P1/P2 口径；无 USCC
+    的个人认领不去重，每条一行）。诊断会话的留资联系方式明文**不进受理层**
+    （红线：claim_service 台账行纪律）——``contact_channel`` 只落认领方声明
+    的代表联系方式。
+    """
+    now = datetime.now(UTC)
+    merged: LeadIntake | None = None
+    if uscc:
+        merged = session.scalars(
+            select(LeadIntake).where(LeadIntake.uscc == uscc).limit(1)
+        ).first()
+    if merged is not None:
+        merged.submit_count += 1
+        merged.last_submitted_at = now
+        if diag_claim_id and merged.diag_claim_id is None:
+            merged.diag_claim_id = diag_claim_id
+        if contact_name:
+            merged.contact_name = contact_name
+        if contact_channel:
+            merged.contact_channel = contact_channel
+        session.flush()
+        return merged
+    intake = LeadIntake(
+        source="diag_claim",
+        status="pooled",
+        uscc=uscc,
+        contact_name=contact_name,
+        contact_channel=contact_channel,
+        diag_claim_id=diag_claim_id,
+        submit_count=1,
+        last_submitted_at=now,
+    )
+    session.add(intake)
+    session.flush()
+    return intake
+
+
+def convert_lead_to_project(
+    session: Session,
+    *,
+    intake_id: str,
+    project_id: str,
+) -> LeadIntake:
+    """P3：立项转化回写——converted_type='project' + converted_id + 状态推 converted。
+
+    调用方（``projects.service.create_project``）持有外层事务；立项失败则
+    回写也不落（原子）。仅接受非终态行：已 converted/rejected 的线索拒绝
+    二次转化（状态机不出边，同 ``set_intake_status`` 纪律）。
+    """
+    intake = session.get(LeadIntake, intake_id, with_for_update=True)
+    if intake is None:
+        raise LeadIntakeServiceError("intake_not_found", "线索不存在。", 404)
+    if intake.status in ("converted", "rejected"):
+        raise LeadIntakeServiceError(
+            "intake_terminal", "该线索已到终态，不可再转化。", 409
+        )
+    intake.status = "converted"
+    intake.converted_type = "project"
+    intake.converted_id = project_id
+    session.flush()
+    return intake

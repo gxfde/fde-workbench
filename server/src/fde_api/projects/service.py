@@ -210,6 +210,25 @@ def create_project(*, actor: User, input: Mapping[str, Any]) -> dict[str, Any]:
                 },
             )
             session.flush()
+            # P3（漏斗-3）：立项携带受理层线索指针 ⇒ 转化回写
+            # （converted_type='project' + converted_id + 状态推 converted）。
+            # 懒导入防包环（projects ↔ leads 顶层互引违反 purity 冻结清单）。
+            if values["lead_intake_id"]:
+                from fde_api.leads.service import (
+                    LeadIntakeServiceError,
+                    convert_lead_to_project,
+                )
+
+                try:
+                    convert_lead_to_project(
+                        session,
+                        intake_id=values["lead_intake_id"],
+                        project_id=project.id,
+                    )
+                except LeadIntakeServiceError as error:
+                    raise ProjectServiceError(
+                        error.code, error.message, error.status
+                    ) from None
             loaded_project = _load_project(session, project.id)
             assert loaded_project is not None
             created_dto = _serialize_project(
@@ -1171,6 +1190,8 @@ def _normalize_create_input(input: Mapping[str, Any]) -> dict[str, Any]:
             "project_snapshot": input.get("project_snapshot"),
             "leader_user_id": _required_text(input.get("leader_user_id"), maximum=36),
             "module_keys": _module_keys(input.get("module_keys")),
+            # P3（漏斗-3）：立项携带受理层线索指针——转化回写用（可空）
+            "lead_intake_id": _optional_text(input.get("lead_intake_id") or "", 36) or None,
         }
     except (TypeError, ValueError):
         raise _invalid_request_error() from None

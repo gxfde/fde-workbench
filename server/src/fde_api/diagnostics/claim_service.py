@@ -350,6 +350,18 @@ def accept_claim(
                 lead.claimed_at = now
                 lead.claimed_by_user_id = actor.id
                 lead.attribution_tier = tier
+                # P3（漏斗-3）：认领生效 ⇒ 同事务写受理层 lead_intakes(source='diag_claim')。
+                # 懒导入防包环（leads ↔ diagnostics 顶层互引会引入新环，违反 purity 冻结）。
+                from fde_api.leads.service import record_diag_claim_lead
+
+                record_diag_claim_lead(
+                    session,
+                    diag_claim_id=claim.id,
+                    contact_name=None,
+                    contact_channel=None,
+                    subject_key=None,
+                    uscc=None,
+                )
                 session.commit()
                 return claim
         except IntegrityError as error:

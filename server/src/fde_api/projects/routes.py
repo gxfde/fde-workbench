@@ -80,6 +80,8 @@ CREATE_FIELDS = frozenset(
         "module_keys",
         "creation_source",
         "project_snapshot",
+        # P3（漏斗-3）：受理层线索指针（可空），立项时回写转化状态
+        "lead_intake_id",
     }
 )
 REQUIRED_CREATE_FIELDS = frozenset(
