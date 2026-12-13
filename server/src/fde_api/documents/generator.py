@@ -23,7 +23,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, BinaryIO
 from zoneinfo import ZoneInfo
 
-import docxtpl
+import docform
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -87,7 +87,7 @@ def render_docx(template_stream: BinaryIO, context: dict, rich_text) -> BinaryIO
     may be a :class:`RichTextDocument`, a list of sanitized block dicts, a single
     block dict, or empty. The rendered content is appended at the end of the body.
     """
-    template = docxtpl.DocxTemplate(template_stream)
+    template = docform.DocxTemplate(template_stream)
     template.render(context, jinja_env=ClosedSandbox())
 
     document = template.docx
